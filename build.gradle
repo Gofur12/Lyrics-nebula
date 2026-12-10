@@ -1,0 +1,29 @@
+plugins {
+    id 'fabric-loom' version "${loom_version}"
+}
+
+version = project.mod_version
+group = 'Dev.lyricszymu'
+
+repositories {
+    maven { url = 'https://maven.terraformersmc.com/' }
+}
+
+// CATATAN: source hasil decompile memakai nama INTERMEDIARY (class_xxxx / method_xxxx),
+// bukan Mojang mappings. Agar bisa di-build, remap dulu ke Mojang mappings (mis. tiny-remapper)
+// atau tulis ulang nama simbolnya. officialMojangMappings di bawah hanya untuk target akhir.
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+    // fabric.mod.json: modmenu hanya "suggests"
+    // Library bawaan jar asli (tidak di-decompile): javazoom JLayer, JAAD (net.sourceforge.jaad)
+    // -> tambahkan sebagai dependency/include sendiri bila mau build ulang.
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 21
+    options.encoding = 'UTF-8'
+}
+java { withSourcesJar() }
