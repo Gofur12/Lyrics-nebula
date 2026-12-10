@@ -1,0 +1,73 @@
+
+name: Unzip source
+
+# Taruh file .zip di root repo, lalu push (atau jalankan manual dari tab Actions).
+# Workflow ini mengekstrak zip-nya dan meng-commit hasilnya ke branch yang sama.
+
+on:
+  workflow_dispatch:
+    inputs:
+      zip_path:
+        description: "Path file zip di repo (kosongkan = zip pertama di root)"
+        required: false
+        default: ""
+      delete_zip:
+        description: "Hapus file zip setelah diekstrak"
+        required: false
+        type: boolean
+        default: true
+  push:
+    paths:
+      - "*.zip"
+
+permissions:
+  contents: write
+
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cari zip
+        id: find
+        run: |
+          ZIP="${{ github.event.inputs.zip_path }}"
+          if [ -z "$ZIP" ]; then
+            ZIP="$(ls -1 *.zip 2>/dev/null | head -n1 || true)"
+          fi
+          if [ -z "$ZIP" ] || [ ! -f "$ZIP" ]; then
+            echo "Tidak ada file zip ditemukan." >&2
+            exit 1
+          fi
+          echo "zip=$ZIP" >> "$GITHUB_OUTPUT"
+          echo "Zip: $ZIP"
+
+      - name: Ekstrak
+        run: |
+          rm -rf /tmp/x && mkdir /tmp/x
+          unzip -q -o "${{ steps.find.outputs.zip }}" -d /tmp/x
+          if [ "$(ls -A /tmp/x | wc -l)" = "1" ] && [ -d "/tmp/x/$(ls -A /tmp/x)" ]; then
+            SRC="/tmp/x/$(ls -A /tmp/x)"
+          else
+            SRC="/tmp/x"
+          fi
+          rsync -a --exclude='.git' "$SRC"/ ./
+          find . -name '__MACOSX' -prune -exec rm -rf {} + 2>/dev/null || true
+
+      - name: Hapus zip
+        if: ${{ github.event_name == 'push' || github.event.inputs.delete_zip == 'true' }}
+        run: git rm -q --ignore-unmatch "${{ steps.find.outputs.zip }}"
+
+      - name: Commit hasil
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Tidak ada perubahan."
+          else
+            git commit -m "Unzip ${{ steps.find.outputs.zip }}"
+            git push
+          fi
+          
