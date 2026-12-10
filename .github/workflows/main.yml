@@ -1,73 +1,61 @@
-
-name: Unzip source
-
-# Taruh file .zip di root repo, lalu push (atau jalankan manual dari tab Actions).
-# Workflow ini mengekstrak zip-nya dan meng-commit hasilnya ke branch yang sama.
+name: Build jar
 
 on:
   workflow_dispatch:
-    inputs:
-      zip_path:
-        description: "Path file zip di repo (kosongkan = zip pertama di root)"
-        required: false
-        default: ""
-      delete_zip:
-        description: "Hapus file zip setelah diekstrak"
-        required: false
-        type: boolean
-        default: true
   push:
     paths:
-      - "*.zip"
+      - "src/**"
+      - "libs/**"
+      - "build.gradle"
+      - "gradle.properties"
+      - ".github/workflows/build.yml"
 
-permissions:
-  contents: write
+env:
+  MC_VERSION: "1.21.11"
 
 jobs:
-  unzip:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Cari zip
-        id: find
-        run: |
-          ZIP="${{ github.event.inputs.zip_path }}"
-          if [ -z "$ZIP" ]; then
-            ZIP="$(ls -1 *.zip 2>/dev/null | head -n1 || true)"
-          fi
-          if [ -z "$ZIP" ] || [ ! -f "$ZIP" ]; then
-            echo "Tidak ada file zip ditemukan." >&2
-            exit 1
-          fi
-          echo "zip=$ZIP" >> "$GITHUB_OUTPUT"
-          echo "Zip: $ZIP"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
 
-      - name: Ekstrak
-        run: |
-          rm -rf /tmp/x && mkdir /tmp/x
-          unzip -q -o "${{ steps.find.outputs.zip }}" -d /tmp/x
-          if [ "$(ls -A /tmp/x | wc -l)" = "1" ] && [ -d "/tmp/x/$(ls -A /tmp/x)" ]; then
-            SRC="/tmp/x/$(ls -A /tmp/x)"
-          else
-            SRC="/tmp/x"
-          fi
-          rsync -a --exclude='.git' "$SRC"/ ./
-          find . -name '__MACOSX' -prune -exec rm -rf {} + 2>/dev/null || true
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.2.1
 
-      - name: Hapus zip
-        if: ${{ github.event_name == 'push' || github.event.inputs.delete_zip == 'true' }}
-        run: git rm -q --ignore-unmatch "${{ steps.find.outputs.zip }}"
-
-      - name: Commit hasil
+      - name: Siapkan Minecraft (intermediary) + library
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          if git diff --cached --quiet; then
-            echo "Tidak ada perubahan."
-          else
-            git commit -m "Unzip ${{ steps.find.outputs.zip }}"
-            git push
-          fi
+          set -euo pipefail
+          mkdir -p .mc/libs .mc/tools
+          M="https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
+          VURL="$(curl -fsSL "$M" | jq -r --arg v "$MC_VERSION" '.versions[] | select(.id==$v) | .url')"
+          curl -fsSL "$VURL" -o .mc/version.json
+          curl -fsSL "$(jq -r '.downloads.client.url' .mc/version.json)" -o .mc/client.jar
+
+          # library Minecraft (tanpa natives) untuk classpath compile
+          jq -r '.libraries[] | select(.downloads.artifact.url != null) | select(.name | test("natives") | not) | .downloads.artifact.url' .mc/version.json \
+            | sort -u | xargs -n1 -P8 curl -fsSL -O --output-dir .mc/libs
+
+          # mapping intermediary + tiny-remapper (versi rilis terbaru)
+          curl -fsSL "https://maven.fabricmc.net/net/fabricmc/intermediary/${MC_VERSION}/intermediary-${MC_VERSION}-v2.jar" -o .mc/tools/intermediary.jar
+          unzip -q -o .mc/tools/intermediary.jar mappings/mappings.tiny -d .mc/tools
+          TR="$(curl -fsSL https://maven.fabricmc.net/net/fabricmc/tiny-remapper/maven-metadata.xml | grep -oP '(?<=<release>)[^<]+')"
+          curl -fsSL "https://maven.fabricmc.net/net/fabricmc/tiny-remapper/${TR}/tiny-remapper-${TR}-fat.jar" -o .mc/tools/tiny-remapper.jar
+
+          # client.jar (nama official) -> intermediary
+          java -jar .mc/tools/tiny-remapper.jar .mc/client.jar .mc/minecraft-intermediary.jar \
+            .mc/tools/mappings/mappings.tiny official intermediary .mc/libs/*.jar
+
+      - name: Build
+        run: gradle build -PmcJar="$PWD/.mc/minecraft-intermediary.jar" -PmcLibs="$PWD/.mc/libs" --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lyricszymu-jar
+          path: build/libs/*.jar
           
