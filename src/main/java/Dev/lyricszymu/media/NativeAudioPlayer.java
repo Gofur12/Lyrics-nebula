@@ -782,7 +782,15 @@ public final class NativeAudioPlayer {
    private boolean ensureOpenAlReady() {
       try {
          if (this.alSource != 0 && !AL10.alIsSource(this.alSource)) {
+            if (this.alBuffers != null) {
+               for (int buffer : this.alBuffers) {
+                  if (buffer != 0 && AL10.alIsBuffer(buffer)) {
+                     AL10.alDeleteBuffers(buffer);
+                  }
+               }
+            }
             this.alSource = 0;
+            this.alBuffers = null;
          }
 
          boolean buffersReady = this.alBuffers != null && this.alBuffers.length == AL_BUFFER_COUNT;
