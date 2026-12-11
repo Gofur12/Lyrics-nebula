@@ -783,27 +783,75 @@ public final class NativeAudioPlayer {
       try {
          if (this.alSource != 0 && !AL10.alIsSource(this.alSource)) {
             this.alSource = 0;
+         }
+
+         boolean buffersReady = this.alBuffers != null && this.alBuffers.length == AL_BUFFER_COUNT;
+         if (buffersReady) {
+            for (int buffer : this.alBuffers) {
+               if (buffer == 0 || !AL10.alIsBuffer(buffer)) {
+                  buffersReady = false;
+                  break;
+               }
+            }
+         }
+
+         if (this.alSource != 0 && !buffersReady) {
+            if (this.alBuffers != null) {
+               for (int buffer : this.alBuffers) {
+                  if (buffer != 0 && AL10.alIsBuffer(buffer)) {
+                     AL10.alDeleteBuffers(buffer);
+                  }
+               }
+            }
+            AL10.alDeleteSources(this.alSource);
+            AL10.alGetError();
+            this.alSource = 0;
             this.alBuffers = null;
          }
 
          if (this.alSource == 0) {
-            this.alSource = AL10.alGenSources();
-            int var1 = AL10.alGetError();
-            if (var1 != 0 || this.alSource == 0) {
+            int source = AL10.alGenSources();
+            if (source == 0 || AL10.alGetError() != 0) {
                return false;
             }
 
-            AL10.alSourcei(this.alSource, 514, 1);
-            this.alBuffers = new int[8];
+            int[] buffers = new int[AL_BUFFER_COUNT];
+            try {
+               for (int i = 0; i < AL_BUFFER_COUNT; i++) {
+                  buffers[i] = AL10.alGenBuffers();
+                  if (buffers[i] == 0 || AL10.alGetError() != 0) {
+                     throw new IllegalStateException("OpenAL buffer allocation failed");
+                  }
+               }
 
-            for (int var2 = 0; var2 < 8; var2++) {
-               this.alBuffers[var2] = AL10.alGenBuffers();
+               AL10.alSourcei(source, 514, 1);
+               if (AL10.alGetError() != 0) {
+                  throw new IllegalStateException("OpenAL source configuration failed");
+               }
+
+               this.alSource = source;
+               this.alBuffers = buffers;
+            } catch (Throwable allocationFailure) {
+               for (int buffer : buffers) {
+                  if (buffer != 0) {
+                     try {
+                        AL10.alDeleteBuffers(buffer);
+                     } catch (Throwable ignored) {
+                     }
+                  }
+               }
+               try {
+                  AL10.alDeleteSources(source);
+               } catch (Throwable ignored) {
+               }
+               AL10.alGetError();
+               return false;
             }
          }
 
          this.applyGain();
          return true;
-      } catch (Throwable var3) {
+      } catch (Throwable failure) {
          return false;
       }
    }
