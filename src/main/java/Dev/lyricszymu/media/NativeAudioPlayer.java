@@ -1305,72 +1305,141 @@ public final class NativeAudioPlayer {
       }
    }
 
-   private boolean playAdtsAac(Path var1, long var2) throws Exception {
-      List var4 = this.resetBuffersForStream();
-      this.basePositionMs = 0L;
-      this.decodedMs = 0L;
-      this.pendingSeekMs = -1L;
-      byte[] var5 = new byte[65536];
-      int var6 = 0;
+   private boolean playAdtsAac(Path path, long generation) throws Exception {
+      long seekPositionMs = 0L;
 
-      try (BufferedInputStream var7 = new BufferedInputStream(Files.newInputStream(var1), 16384)) {
-         ADTSDemultiplexer var8 = new ADTSDemultiplexer(var7);
-         net.sourceforge.jaad.aac.Decoder var9 = net.sourceforge.jaad.aac.Decoder.create(var8.getDecoderInfo());
-         net.sourceforge.jaad.SampleBuffer var10 = new net.sourceforge.jaad.SampleBuffer();
-         var10.setBigEndian(false);
-         int var11 = 44100;
-         int var12 = 2;
-         long var13 = 0L;
+      while (this.generation == generation && this.active) {
+         List<Integer> availableBuffers = this.resetBuffersForStream();
+         this.basePositionMs = seekPositionMs;
+         this.decodedMs = 0L;
+         this.pendingSeekMs = -1L;
 
-         while (this.generation == var2 && this.active) {
-            byte[] var15;
-            try {
-               var15 = var8.readNextFrame();
-            } catch (IOException var20) {
-               break;
-            }
+         byte[] pcm = new byte[65536];
+         int pcmLength = 0;
+         int sampleRate = 44100;
+         int channels = 2;
+         long sourcePositionMs = 0L;
+         long decodedSamples = 0L;
+         boolean restartForSeek = false;
 
-            if (var15 == null) {
-               break;
-            }
+         try (BufferedInputStream input = new BufferedInputStream(Files.newInputStream(path), 16384)) {
+            ADTSDemultiplexer demultiplexer = new ADTSDemultiplexer(input);
+            net.sourceforge.jaad.aac.Decoder decoder =
+               net.sourceforge.jaad.aac.Decoder.create(demultiplexer.getDecoderInfo());
+            net.sourceforge.jaad.SampleBuffer sampleBuffer = new net.sourceforge.jaad.SampleBuffer();
+            sampleBuffer.setBigEndian(false);
 
-            var9.decodeFrame(var15, var10);
-            byte[] var16 = var10.getData();
-            if (var16 != null && var16.length > 0) {
-               if (var10.getSampleRate() > 0) {
-                  var11 = var10.getSampleRate();
+            while (this.generation == generation && this.active) {
+               byte[] frame;
+               try {
+                  frame = demultiplexer.readNextFrame();
+               } catch (IOException endOfStream) {
+                  break;
                }
 
-               if (var10.getChannels() > 0) {
-                  var12 = Math.max(1, Math.min(2, var10.getChannels()));
+               if (frame == null) {
+                  break;
                }
 
-               if (var6 + var16.length > var5.length) {
-                  var5 = Arrays.copyOf(var5, Math.max(var5.length * 2, var6 + var16.length));
+               decoder.decodeFrame(frame, sampleBuffer);
+               byte[] decoded = sampleBuffer.getData();
+               if (decoded == null || decoded.length == 0) {
+                  continue;
                }
 
-               System.arraycopy(var16, 0, var5, var6, var16.length);
-               var6 += var16.length;
-               var13 += var16.length / (2L * var12);
-               this.decodedMs = var13 * 1000L / var11;
-            }
+               if (sampleBuffer.getSampleRate() > 0) {
+                  sampleRate = sampleBuffer.getSampleRate();
+               }
+               if (sampleBuffer.getChannels() > 0) {
+                  channels = Math.max(1, Math.min(2, sampleBuffer.getChannels()));
+               }
 
-            if (var6 >= 16384) {
-               boolean var17 = this.queuePcmChunk(var5, var6, var11, var12, var2, var4);
-               var6 = 0;
-               if (!var17) {
-                  return false;
+               if (this.pendingSeekMs >= 0L) {
+                  seekPositionMs = this.pendingSeekMs;
+                  restartForSeek = true;
+                  break;
+               }
+
+               int frameSamples = decoded.length / (2 * channels);
+               long frameDurationMs = frameSamples * 1000L / Math.max(1, sampleRate);
+               if (sourcePositionMs + frameDurationMs <= seekPositionMs) {
+                  sourcePositionMs += frameDurationMs;
+                  continue;
+               }
+
+               int skipSamples = 0;
+               if (seekPositionMs > sourcePositionMs) {
+                  skipSamples = (int)Math.min(frameSamples,
+                     (seekPositionMs - sourcePositionMs) * sampleRate / 1000L);
+               }
+               int skipBytes = Math.min(decoded.length, skipSamples * channels * 2);
+               int remaining = decoded.length - skipBytes;
+
+               if (remaining > 0) {
+                  if (pcmLength + remaining > pcm.length) {
+                     pcm = Arrays.copyOf(pcm, Math.max(pcm.length * 2, pcmLength + remaining));
+                  }
+                  System.arraycopy(decoded, skipBytes, pcm, pcmLength, remaining);
+                  pcmLength += remaining;
+                  decodedSamples += remaining / (2L * channels);
+                  this.decodedMs = decodedSamples * 1000L / Math.max(1, sampleRate);
+               }
+               sourcePositionMs += frameDurationMs;
+
+               if (pcmLength >= 16384) {
+                  boolean queued = this.queuePcmChunk(
+                     pcm, pcmLength, sampleRate, channels, generation, availableBuffers
+                  );
+                  pcmLength = 0;
+                  if (!queued) {
+                     if (this.pendingSeekMs >= 0L) {
+                        seekPositionMs = this.pendingSeekMs;
+                        restartForSeek = true;
+                     }
+                     break;
+                  }
                }
             }
          }
 
-         if (var6 > 0) {
-            this.queuePcmChunk(var5, var6, var11, var12, var2, var4);
+         if (this.generation != generation || !this.active) {
+            return false;
          }
 
-         this.drainOpenAl(var2);
-         return this.generation == var2 && this.active;
+         if (this.pendingSeekMs >= 0L) {
+            seekPositionMs = this.pendingSeekMs;
+            restartForSeek = true;
+         }
+
+         if (restartForSeek) {
+            continue;
+         }
+
+         if (pcmLength > 0) {
+            boolean queued = this.queuePcmChunk(
+               pcm, pcmLength, sampleRate, channels, generation, availableBuffers
+            );
+            if (!queued && this.pendingSeekMs >= 0L) {
+               seekPositionMs = this.pendingSeekMs;
+               continue;
+            }
+         }
+
+         if (this.pendingSeekMs >= 0L) {
+            seekPositionMs = this.pendingSeekMs;
+            continue;
+         }
+
+         this.drainOpenAl(generation);
+         if (this.pendingSeekMs >= 0L) {
+            seekPositionMs = this.pendingSeekMs;
+            continue;
+         }
+
+         return this.generation == generation && this.active;
       }
+
+      return false;
    }
 
    private boolean playOgg(Path var1, long var2) throws Exception {
