@@ -297,7 +297,7 @@ public final class LyricsZymuDownloader {
    }
 
    private static String downloadStreamToFile(String var0, Path var1, String var2) throws IOException {
-      String var3 = var0;
+      String var3 = requireHttpUrl(var0);
       int var4 = 0;
 
       while (var4 < 6) {
@@ -314,7 +314,7 @@ public final class LyricsZymuDownloader {
             String var5 = var6.getHeaderField("Location");
             var6.disconnect();
             if (var5 != null && !var5.isBlank()) {
-               var3 = new URL(new URL(var3), var5).toString();
+               var3 = requireHttpUrl(new URL(new URL(var3), var5).toString());
                var4++;
                continue;
             }
@@ -328,6 +328,10 @@ public final class LyricsZymuDownloader {
          }
 
          long var8 = var6.getContentLengthLong();
+         if (var8 > 67108864L) {
+            var6.disconnect();
+            throw new IOException("Download exceeds 64MB limit");
+         }
          String var10 = var6.getContentType();
          byte[] var11 = new byte[16];
          int var12 = 0;
@@ -372,6 +376,20 @@ public final class LyricsZymuDownloader {
       }
 
       throw new IOException("Too many redirects");
+   }
+
+   private static String requireHttpUrl(String value) throws IOException {
+      if (value == null || value.isBlank()) {
+         throw new IOException("Empty download URL");
+      }
+
+      URL url = new URL(value);
+      String protocol = url.getProtocol();
+      if (!"http".equalsIgnoreCase(protocol) && !"https".equalsIgnoreCase(protocol)) {
+         throw new IOException("Unsupported download protocol");
+      }
+
+      return url.toString();
    }
 
    private static String detectExt(String var0, String var1, byte[] var2, int var3) {
