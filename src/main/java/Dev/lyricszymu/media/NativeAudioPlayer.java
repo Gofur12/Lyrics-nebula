@@ -820,14 +820,21 @@ public final class NativeAudioPlayer {
          }
 
          if (this.alSource == 0) {
+            AL10.alGetError();
             int source = AL10.alGenSources();
-            if (source == 0 || AL10.alGetError() != 0) {
+            int sourceError = AL10.alGetError();
+            if (source == 0 || sourceError != 0) {
+               if (source != 0) {
+                  AL10.alDeleteSources(source);
+                  AL10.alGetError();
+               }
                return false;
             }
 
             int[] buffers = new int[AL_BUFFER_COUNT];
             try {
                for (int i = 0; i < AL_BUFFER_COUNT; i++) {
+                  AL10.alGetError();
                   buffers[i] = AL10.alGenBuffers();
                   if (buffers[i] == 0 || AL10.alGetError() != 0) {
                      throw new IllegalStateException("OpenAL buffer allocation failed");
@@ -1364,7 +1371,7 @@ public final class NativeAudioPlayer {
    }
 
    private boolean playAdtsAac(Path path, long generation) throws Exception {
-      long seekPositionMs = 0L;
+      long seekPositionMs = this.pendingSeekMs >= 0L ? this.pendingSeekMs : 0L;
 
       while (this.generation == generation && this.active) {
          List<Integer> availableBuffers = this.resetBuffersForStream();
