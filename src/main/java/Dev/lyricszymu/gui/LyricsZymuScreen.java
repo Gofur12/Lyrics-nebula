@@ -38,7 +38,7 @@ public class LyricsZymuScreen extends class_437 {
    private long closedAt = -1L;
    private float tabT = 1.0F;
    private float railY = -1.0F;
-   private final float[] railHover = new float[LyricsZymuScreen.Tab.values().length];
+   private final float[] railHover = new float[3];
    private float scroll;
    private float scrollTarget;
    private float contentH;
@@ -70,7 +70,7 @@ public class LyricsZymuScreen extends class_437 {
    private float fit = 1.0F;
    private double lastMx;
    private double lastMy;
-   private static final LyricsZymuScreen.Tab[] TABS = LyricsZymuScreen.Tab.values();
+   private static final LyricsZymuScreen.Tab[] TABS = new LyricsZymuScreen.Tab[]{LyricsZymuScreen.Tab.NOW, LyricsZymuScreen.Tab.LYRICS, LyricsZymuScreen.Tab.STYLE};
    private final float[] modeHover = new float[2];
    private float modePill = -1.0F;
    private final float[] modeBoxCache = new float[6];
