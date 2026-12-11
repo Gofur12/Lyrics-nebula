@@ -20,3 +20,34 @@ Belum dicompile terhadap Minecraft; source memakai nama intermediary (class_xxxx
 - `build.gradle` pada root belum menjadi konfigurasi build source yang mandiri: ia memakai Mojang mappings sementara beberapa source masih memakai nama intermediary, dan tidak mendeklarasikan JLayer/JAAD secara langsung. Gunakan workflow source build sampai konfigurasi Gradle mandiri disiapkan dan diuji.
 
 Status: dependency audio inti sudah teridentifikasi; kompilasi source dan pengujian runtime Android masih belum terverifikasi.
+
+## Nebula Client integration readiness audit (2026-12-11)
+
+This repository remains the source package; no music feature behavior or UI was changed by this audit.
+
+### Confirmed integration boundaries
+
+- The source Fabric metadata declares a separate mod ID (`lyricszymu`), its own client entrypoint, a ModMenu entrypoint, and `lyricszymu.mixins.json`. These must not be copied as a second mod manifest into Nebula Client, whose existing mod ID and client entrypoint are `nebulaclient` / `dev.nebula.client.NebulaClient`.
+- The source client initializer currently owns several registrations: config load, keybind registration, `Core.init()`, two HUD element registrations, a client tick callback, a world-render callback, and media start/stop lifecycle callbacks. During integration, these responsibilities must be moved behind one Nebula-owned initialization call; do not register them twice.
+- The `lyricszymu` resource namespace is used by `LyricsZymu.id(...)` and the source mixin config. Preserve resource paths/namespaces during the port unless every reference is deliberately migrated together.
+- The source mixin list contains client UI/input/render hooks. Each mixin must be checked against Nebula's existing mixins and Minecraft 1.21.11 mappings before being added; avoid duplicate injections or overwriting Nebula behavior.
+- Keep required audio libraries and native/runtime dependencies used by the retained music player. In particular, JLayer and JAAD are referenced by `NativeAudioPlayer`; LWJGL/OpenAL/STB and Gson are also part of the runtime dependency surface. Do not remove these as cleanup.
+- The host Nebula client already has its own client initializer and tick/lifecycle registrations. Music integration should be a single subsystem initialization, not another Fabric mod entrypoint.
+
+### Integration guardrails
+
+1. Preserve Lyrics, Style Lyrics, YouTube Music, Spotify, Music Player, Musik Lokal, Queue, and Playlist.
+2. Do not alter the behavior or UI of completed features as part of integration preparation.
+3. Do not merge the source `fabric.mod.json` over Nebula's manifest.
+4. Do not register a second copy of keybind, tick, render, HUD, or lifecycle callbacks.
+5. Keep the integration on `Gofur12/nebula` branch `combat-migration-next`; do not merge to the default branch without explicit instruction.
+
+### Verification still required
+
+- Resolve package/mapping compatibility and compile against Nebula's exact Fabric/Minecraft setup.
+- Reconcile source mixins with Nebula's existing mixin config.
+- Reconcile resource identifiers and config storage paths.
+- Package JLayer/JAAD and confirm Android/Zalith-compatible audio runtime behavior.
+- Run Java 21 source build and test MC 1.21.11, Android/Zalith, and Mobile GLUES.
+
+This audit is documentation only. It does not claim that integration or compilation has been completed.
