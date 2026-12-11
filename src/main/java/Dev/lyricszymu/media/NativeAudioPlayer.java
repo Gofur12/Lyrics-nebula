@@ -26,10 +26,6 @@ import java.util.Random;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import javax.sound.sampled.AudioFormat;
-import javax.sound.sampled.AudioInputStream;
-import javax.sound.sampled.AudioSystem;
-import javax.sound.sampled.AudioFormat.Encoding;
 import javazoom.jl.decoder.Bitstream;
 import javazoom.jl.decoder.Decoder;
 import javazoom.jl.decoder.Header;
@@ -1474,88 +1470,165 @@ public final class NativeAudioPlayer {
       return false;
    }
 
-   private boolean playWav(Path var1, long var2) throws Exception {
-      long var4 = 0L;
+   private boolean playWav(Path path, long generation) throws Exception {
+      try (RandomAccessFile input = new RandomAccessFile(path.toFile(), "r")) {
+         if (input.length() < 44L || input.readInt() != 0x52494646) {
+            throw new IOException("Invalid WAV RIFF header");
+         }
 
-      while (this.generation == var2 && this.active) {
-         List var6 = this.resetBuffersForStream();
-         this.pendingSeekMs = -1L;
-         this.basePositionMs = var4;
-         this.decodedMs = 0L;
+         readWavU32(input);
+         if (input.readInt() != 0x57415645) {
+            throw new IOException("Invalid WAV signature");
+         }
 
-         try (AudioInputStream var7 = AudioSystem.getAudioInputStream(new BufferedInputStream(Files.newInputStream(var1), 16384))) {
-            AudioFormat var8 = var7.getFormat();
-            int var9 = Math.max(1, Math.min(2, var8.getChannels()));
-            int var10 = Math.max(8000, Math.round(var8.getSampleRate()));
-            AudioFormat var11 = new AudioFormat(Encoding.PCM_SIGNED, var8.getSampleRate(), 16, var9, var9 * 2, var8.getSampleRate(), false);
+         int audioFormat = 0;
+         int sourceChannels = 0;
+         int sampleRate = 0;
+         int blockAlign = 0;
+         int bitsPerSample = 0;
+         long dataOffset = -1L;
+         long dataLength = 0L;
 
-            try (AudioInputStream var12 = AudioSystem.getAudioInputStream(var11, var7)) {
-               long var13 = var12.getFrameLength();
-               int var15 = var10 * var9 * 2;
-               if (var13 > 0L) {
-                  this.estimatedTotalMs = var13 * 1000L / var10;
-                  if (this.activeTrack != null && this.activeTrack.durationMs <= 0L) {
-                     this.activeTrack.durationMs = this.estimatedTotalMs;
-                  }
+         while (input.getFilePointer() + 8L <= input.length()) {
+            int chunkId = input.readInt();
+            long chunkLength = readWavU32(input);
+            long chunkStart = input.getFilePointer();
+            long chunkEnd = Math.min(input.length(), chunkStart + chunkLength);
+
+            if (chunkId == 0x666D7420) {
+               if (chunkLength < 16L) {
+                  throw new IOException("Invalid WAV fmt chunk");
                }
 
-               if (var4 > 0L && var15 > 0) {
-                  long var16 = var4 * var15 / 1000L;
-                  var16 -= var16 % (var9 * 2);
+               audioFormat = readWavU16(input);
+               sourceChannels = readWavU16(input);
+               sampleRate = (int)readWavU32(input);
+               readWavU32(input);
+               blockAlign = readWavU16(input);
+               bitsPerSample = readWavU16(input);
 
-                  long var18;
-                  while (var16 > 0L && (var18 = var12.skip(var16)) > 0L) {
-                     var16 -= var18;
-                  }
+               if (audioFormat == 0xFFFE && chunkLength >= 40L) {
+                  input.seek(chunkStart + 24L);
+                  audioFormat = readWavU16(input);
                }
+            } else if (chunkId == 0x64617461) {
+               dataOffset = chunkStart;
+               dataLength = chunkLength;
+            }
 
-               int var29 = Math.max(8192, var15 / 10);
-               var29 -= var29 % (var9 * 2);
-               byte[] var17 = new byte[var29];
-               long var31 = 0L;
-
-               while (this.generation == var2 && this.active) {
-                  int var20 = 0;
-
-                  int var21;
-                  while (var20 < var29 && (var21 = var12.read(var17, var20, var29 - var20)) >= 0) {
-                     var20 += var21;
-                  }
-
-                  if (var20 <= 0) {
-                     break;
-                  }
-
-                  if (!this.queuePcmChunk(var17, var20, var10, var9, var2, var6)) {
-                     if (this.pendingSeekMs >= 0L) {
-                        var4 = this.pendingSeekMs;
-                        break;
-                     }
-
-                     return false;
-                  }
-
-                  var31 += var20;
-                  if (var15 > 0) {
-                     this.decodedMs = var31 * 1000L / var15;
-                  }
-               }
+            input.seek(chunkEnd + (chunkLength & 1L));
+            if (audioFormat != 0 && dataOffset >= 0L) {
+               break;
             }
          }
 
-         if (this.pendingSeekMs >= 0L) {
-            var4 = this.pendingSeekMs;
-         } else {
-            this.drainOpenAl(var2);
-            if (this.pendingSeekMs < 0L) {
-               return this.generation == var2 && this.active;
+         if (dataOffset < 0L || sourceChannels < 1 || sourceChannels > 8 || sampleRate < 8000
+            || sampleRate > 192000 || blockAlign < sourceChannels * Math.max(1, bitsPerSample / 8)
+            || !((audioFormat == 1 && (bitsPerSample == 8 || bitsPerSample == 16 || bitsPerSample == 24 || bitsPerSample == 32))
+               || (audioFormat == 3 && bitsPerSample == 32))) {
+            throw new IOException("Unsupported WAV encoding");
+         }
+
+         int outputChannels = Math.min(2, sourceChannels);
+         int bytesPerSample = bitsPerSample / 8;
+         long totalFrames = dataLength / blockAlign;
+         this.estimatedTotalMs = totalFrames * 1000L / sampleRate;
+         if (this.activeTrack != null && this.activeTrack.durationMs <= 0L) {
+            this.activeTrack.durationMs = this.estimatedTotalMs;
+         }
+
+         long seekMs = 0L;
+         while (this.generation == generation && this.active) {
+            List<Integer> buffers = this.resetBuffersForStream();
+            this.pendingSeekMs = -1L;
+            this.basePositionMs = seekMs;
+            this.decodedMs = 0L;
+
+            long firstFrame = Math.min(totalFrames, seekMs * sampleRate / 1000L);
+            input.seek(dataOffset + firstFrame * blockAlign);
+            long playedFrames = 0L;
+            int maxFrames = Math.max(1024, 8192 / blockAlign);
+            byte[] source = new byte[maxFrames * blockAlign];
+            byte[] pcm = new byte[maxFrames * outputChannels * 2];
+
+            while (this.generation == generation && this.active && firstFrame + playedFrames < totalFrames) {
+               if (this.pendingSeekMs >= 0L) {
+                  break;
+               }
+
+               int framesToRead = (int)Math.min(maxFrames, totalFrames - firstFrame - playedFrames);
+               int sourceBytes = framesToRead * blockAlign;
+               input.readFully(source, 0, sourceBytes);
+               int outputIndex = 0;
+
+               for (int frame = 0; frame < framesToRead; frame++) {
+                  int frameOffset = frame * blockAlign;
+                  for (int channel = 0; channel < outputChannels; channel++) {
+                     int sampleOffset = frameOffset + channel * bytesPerSample;
+                     int sample;
+                     if (audioFormat == 3) {
+                        int raw = (source[sampleOffset] & 255)
+                           | (source[sampleOffset + 1] & 255) << 8
+                           | (source[sampleOffset + 2] & 255) << 16
+                           | source[sampleOffset + 3] << 24;
+                        float value = Float.intBitsToFloat(raw);
+                        if (!Float.isFinite(value)) value = 0.0F;
+                        sample = Math.round(Math.max(-1.0F, Math.min(1.0F, value)) * 32767.0F);
+                     } else if (bitsPerSample == 8) {
+                        sample = ((source[sampleOffset] & 255) - 128) << 8;
+                     } else if (bitsPerSample == 16) {
+                        sample = (short)((source[sampleOffset] & 255) | source[sampleOffset + 1] << 8);
+                     } else if (bitsPerSample == 24) {
+                        int value = (source[sampleOffset] & 255)
+                           | (source[sampleOffset + 1] & 255) << 8
+                           | source[sampleOffset + 2] << 16;
+                        sample = value >> 8;
+                     } else {
+                        int value = (source[sampleOffset] & 255)
+                           | (source[sampleOffset + 1] & 255) << 8
+                           | (source[sampleOffset + 2] & 255) << 16
+                           | source[sampleOffset + 3] << 24;
+                        sample = value >> 16;
+                     }
+
+                     pcm[outputIndex++] = (byte)(sample & 255);
+                     pcm[outputIndex++] = (byte)(sample >> 8 & 255);
+                  }
+               }
+
+               if (!this.queuePcmChunk(pcm, outputIndex, sampleRate, outputChannels, generation, buffers)) {
+                  if (this.pendingSeekMs >= 0L) break;
+                  return false;
+               }
+
+               playedFrames += framesToRead;
+               this.decodedMs = playedFrames * 1000L / sampleRate;
             }
 
-            var4 = this.pendingSeekMs;
+            if (this.pendingSeekMs >= 0L) {
+               seekMs = this.pendingSeekMs;
+            } else {
+               this.drainOpenAl(generation);
+               if (this.pendingSeekMs < 0L) {
+                  return this.generation == generation && this.active;
+               }
+               seekMs = this.pendingSeekMs;
+            }
          }
       }
 
       return false;
+   }
+
+   private static int readWavU16(RandomAccessFile input) throws IOException {
+      return input.readUnsignedByte() | input.readUnsignedByte() << 8;
+   }
+
+   private static long readWavU32(RandomAccessFile input) throws IOException {
+      return (long)input.readUnsignedByte()
+         | (long)input.readUnsignedByte() << 8
+         | (long)input.readUnsignedByte() << 16
+         | (long)input.readUnsignedByte() << 24;
    }
 
    private NativeAudioPlayer.StreamFile downloadToTempFile(String var1, long var2, long var4) throws IOException {
