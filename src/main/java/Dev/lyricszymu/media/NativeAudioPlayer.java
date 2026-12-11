@@ -1787,6 +1787,20 @@ public final class NativeAudioPlayer {
          | (long)input.readUnsignedByte() << 24;
    }
 
+   private static String requireHttpUrl(String value) throws IOException {
+      if (value == null || value.isBlank()) {
+         throw new IOException("URL stream kosong");
+      }
+
+      URL url = new URL(value);
+      String protocol = url.getProtocol();
+      if (!"http".equalsIgnoreCase(protocol) && !"https".equalsIgnoreCase(protocol)) {
+         throw new IOException("Unsupported stream protocol");
+      }
+
+      return url.toString();
+   }
+
    private NativeAudioPlayer.StreamFile downloadToTempFile(String var1, long var2, long var4) throws IOException {
       if (var1 != null && !var1.isBlank()) {
          if (var1.startsWith("file:")) {
@@ -1809,7 +1823,7 @@ public final class NativeAudioPlayer {
                }
             }
          } else {
-            String var6 = var1;
+            String var6 = requireHttpUrl(var1);
 
             for (int var7 = 0; var7 < 6; var7++) {
                if (this.generation != var4 || !this.active || Thread.currentThread().isInterrupted()) {
