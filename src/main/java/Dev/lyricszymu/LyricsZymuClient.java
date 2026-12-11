@@ -6,7 +6,6 @@ import Dev.lyricszymu.media.MediaManager;
 import Dev.lyricszymu.perf.AutoPerf;
 import Dev.lyricszymu.render.Chroma;
 import Dev.lyricszymu.render.Hud;
-import Dev.lyricszymu.render.LivePing;
 import Dev.lyricszymu.render.WorldLyrics;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
@@ -28,7 +27,6 @@ public class LyricsZymuClient implements ClientModInitializer {
       HudElementRegistry.attachElementBefore(VanillaHudElements.MISC_OVERLAYS, LyricsZymu.id("world_lyrics"), Hud::renderWorldLayer);
       HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, LyricsZymu.id("top_bar"), Hud::renderTopLayer);
       ClientTickEvents.END_CLIENT_TICK.register(Keys::tick);
-      ClientTickEvents.END_CLIENT_TICK.register(LivePing::tick);
       ClientTickEvents.END_CLIENT_TICK.register(AutoPerf::tick);
       WorldRenderEvents.AFTER_ENTITIES.register((AfterEntities)ctx -> {
          if (!Chroma.drawsLate() && !WorldLyrics.lateForShaders()) {
