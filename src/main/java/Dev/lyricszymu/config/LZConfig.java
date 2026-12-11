@@ -3,7 +3,6 @@ package Dev.lyricszymu.config;
 import Dev.lyricszymu.gui.theme.UiTheme;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -113,7 +112,6 @@ public class LZConfig {
    public boolean dimWhenIdle = true;
    public boolean mediaKeys = true;
    public boolean hideInScreenshots = true;
-   public Map<String, String> profiles = new LinkedHashMap<>();
 
    public boolean lyricsShown() {
       return this.lyricsOn && this.showLyrics;
