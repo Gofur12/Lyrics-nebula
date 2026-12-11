@@ -58,11 +58,6 @@ final class Pages {
       return Math.round(var0 * 100.0) + "%";
    }
 
-   private static String ms(double var0) {
-      long var2 = Math.round(var0);
-      return var2 == 0L ? "0 ms" : (var2 > 0L ? "+" : "") + String.format(Locale.ROOT, "%.2f s", var2 / 1000.0);
-   }
-
    private static String mult(double var0) {
       return String.format(Locale.ROOT, "%.2fx", var0);
    }
@@ -456,108 +451,6 @@ final class Pages {
             );
          }
       };
-   }
-
-   private static Ui.Widget fontGrid() {
-      List var0 = Fonts.lyricsAll();
-      float[] var1 = new float[var0.size()];
-      float var2 = 34.0F;
-      return new Ui.Custom(
-         var2x -> (float)Math.ceil(var0.size() / 2.0) * (var2 + 6.0F) + 4.0F,
-         (var3, var4, var5, var6, var7, var8, var10, var12) -> {
-            float var13 = (var6 - 6.0F) / 2.0F;
-            Themes.Theme var14 = Themes.current();
-
-            for (int var15 = 0; var15 < var0.size(); var15++) {
-               Fonts.LyricFont var16 = (Fonts.LyricFont)var0.get(var15);
-               float var17 = var4 + var15 % 2 * (var13 + 6.0F);
-               float var18 = var5 + var15 / 2 * (var2 + 6.0F);
-               boolean var19 = c().font.equals(var16.id());
-               boolean var20 = Ui.inside(var8, var10, var17, var18, var13, var2);
-               if (var20 && var1[var15] < 0.05F) {
-                  UiSounds.play(UiSounds.HOVER, 1.2F);
-               }
-
-               var1[var15] = Anim.approach(var1[var15], var20 ? 1.0F : 0.0F, 14.0F);
-               float var21 = -var1[var15] * 1.2F;
-               if (var19) {
-                  Gfx.glow(var3, var17, var18 + var21, var13, var2, 8.0F, 4.0F, Col.alpha(Themes.accent(), var12 * 0.35F));
-               }
-
-               float var22 = ThemeRenderer.radius(8.0F, 2.5F);
-               Gfx.round(
-                  var3,
-                  var17,
-                  var18 + var21,
-                  var13,
-                  var2,
-                  var22,
-                  Col.alpha(Col.lerp(ThemeRenderer.getSurfaceBg(), ThemeRenderer.getSurfaceHoverBg(), var1[var15]), var12)
-               );
-               Gfx.roundOutline(
-                  var3,
-                  var17,
-                  var18 + var21,
-                  var13,
-                  var2,
-                  var22,
-                  var19 ? 1.2F : 0.55F,
-                  Col.alpha(var19 ? Themes.accent() : (ThemeRenderer.isTerminal() ? ThemeRenderer.getBorder() : 352321535), var12)
-               );
-               float var23 = 14.5F;
-               String var24 = Gfx.ellipsize(var16.name(), var16.id(), var23, var13 - 24.0F);
-               if (var19) {
-                  Gfx.neon(
-                     var3,
-                     var24,
-                     var16.id(),
-                     var17 + var13 / 2.0F - 4.0F,
-                     var18 + var21 + (var2 - var23) / 2.0F - 1.0F,
-                     var23,
-                     var14.main(),
-                     var14.a(),
-                     var14.b(),
-                     var12,
-                     true,
-                     0.4F
-                  );
-                  Gfx.circle(var3, var17 + var13 - 10.0F, var18 + var21 + 10.0F, 5.0F, Col.alpha(Themes.accent(), var12));
-                  Icons.draw(var3, "check", var17 + var13 - 10.0F, var18 + var21 + 10.0F, 6.5F, Col.alpha(-1, var12));
-               } else {
-                  Gfx.textCentered(
-                     var3,
-                     var24,
-                     var16.id(),
-                     var17 + var13 / 2.0F - 4.0F,
-                     var18 + var21 + (var2 - var23) / 2.0F - 1.0F,
-                     var23,
-                     Col.alpha(Col.lerp(-6515020, -856070, var1[var15]), var12)
-                  );
-               }
-            }
-         },
-         (var2x, var4, var6, var7, var8, var9) -> {
-            float var10 = (var8 - 6.0F) / 2.0F;
-
-            for (int var11 = 0; var11 < var0.size(); var11++) {
-               float var12 = var6 + var11 % 2 * (var10 + 6.0F);
-               float var13 = var7 + var11 / 2 * (var2 + 6.0F);
-               if (Ui.inside(var2x, var4, var12, var13, var10, var2)) {
-                  c().font = ((Fonts.LyricFont)var0.get(var11)).id();
-                  ConfigManager.save();
-                  WorldLyrics.clear();
-                  UiSounds.play(UiSounds.TOGGLE_ON, 0.9F + var11 * 0.02F);
-                  return true;
-               }
-            }
-
-            return false;
-         }
-      );
-   }
-
-   private static Config sc() {
-      return Core.cfg();
    }
 
    private static int[] argb(int[] var0) {
