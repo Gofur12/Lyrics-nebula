@@ -268,6 +268,7 @@ public final class LyricsZymuDownloader {
                            var0.streamUrl = var3;
                         }
 
+                        checkCancelled(var1);
                         if (var3 != null && !var3.isBlank()) {
                            Path var4 = resolveDownloadDir();
                            String var5 = baseFileName(var0);
@@ -298,9 +299,13 @@ public final class LyricsZymuDownloader {
                      PROGRESS.put(var1, 1.0F);
                      statusMessage = "Sudah tersimpan: " + var0.title;
                   } catch (Throwable var18) {
-                     cachedDownloadDir = null;
-                     LyricsZymu.LOG.warn("[LyricsZymu] Download failed for {}: {}", var0.title, var18.toString());
-                     statusMessage = "Gagal unduh: " + var0.title;
+                     if (Boolean.TRUE.equals(CANCEL_REQUESTED.get(var1)) || Thread.currentThread().isInterrupted()) {
+                        statusMessage = "Unduhan dibatalkan: " + var0.title;
+                     } else {
+                        cachedDownloadDir = null;
+                        LyricsZymu.LOG.warn("[LyricsZymu] Download failed for {}: {}", var0.title, var18.toString());
+                        statusMessage = "Gagal unduh: " + var0.title;
+                     }
                      return;
                   } finally {
                      if (var2 != null) {
