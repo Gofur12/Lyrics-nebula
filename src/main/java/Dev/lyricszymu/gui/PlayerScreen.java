@@ -42,7 +42,7 @@ public class PlayerScreen extends class_437 {
    private final float[] btnHover = new float[5];
    private final float[] btnPress = new float[5];
    private final float[][] transportCoords = new float[][]{{0.0F, 12.0F}, {0.0F, 17.0F}, {0.0F, 12.0F}};
-   private final String[] rightTabLabels = new String[]{"Lirik", "Spotify", "YT Music", "Musik HP", "Q (0)"};
+   private final String[] rightTabLabels = new String[]{"Lyrics", "Spotify", "YouTube", "Musik Lokal", "Q (0)"};
    private final int[] rightTabColors = new int[5];
    private float openT;
    private boolean closing;
