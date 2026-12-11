@@ -1917,7 +1917,7 @@ public final class NativeAudioPlayer {
                      throw new IOException("Empty redirect");
                   }
 
-                  var6 = new URL(new URL(var6), var10).toString();
+                  var6 = requireHttpUrl(new URL(new URL(var6), var10).toString());
                } finally {
                   var8.disconnect();
                }
