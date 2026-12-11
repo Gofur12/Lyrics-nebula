@@ -103,7 +103,6 @@ public final class ConfigManager {
          var2.add("other", var13);
       }
 
-      var2.add("profiles", var1.get("profiles"));
       return var2;
    }
 
@@ -113,7 +112,7 @@ public final class ConfigManager {
       for (Entry var4 : var0.entrySet()) {
          String var1 = (String)var4.getKey();
          JsonElement var5 = (JsonElement)var4.getValue();
-         if (var5.isJsonObject() && !var1.equals("profiles")) {
+         if (var5.isJsonObject()) {
             for (Entry var7 : var5.getAsJsonObject().entrySet()) {
                var2.add((String)var7.getKey(), (JsonElement)var7.getValue());
             }
@@ -184,10 +183,6 @@ public final class ConfigManager {
             JsonObject var1 = flatten(JsonParser.parseString(Files.readString(var0, StandardCharsets.UTF_8)).getAsJsonObject());
             LZConfig var2 = (LZConfig)GSON.fromJson(var1, LZConfig.class);
             if (var2 != null) {
-               if (var2.profiles == null) {
-                  var2.profiles = new LinkedHashMap<>();
-               }
-
                if (var2.source == null || var2.source == LZConfig.Source.ANY || var2.source == LZConfig.Source.SOUNDCLOUD) {
                   var2.source = LZConfig.Source.SPOTIFY;
                }
@@ -311,8 +306,6 @@ public final class ConfigManager {
 
    public static String snapshot() {
       JsonObject var0 = GSON.toJsonTree(config).getAsJsonObject();
-      var0.remove("profiles");
-
       for (String var2 : DROP) {
          var0.remove(var2);
       }
@@ -349,7 +342,6 @@ public final class ConfigManager {
          }
 
          JsonObject var2 = flatten(JsonParser.parseString(var1).getAsJsonObject());
-         var2.remove("profiles");
          GSON.fromJson(var2, LZConfig.class);
          return new Gson().toJson(var2);
       } catch (Exception var3) {
@@ -396,7 +388,6 @@ public final class ConfigManager {
          }
 
          LZConfig var3 = (LZConfig)GSON.fromJson(flatten(var1), LZConfig.class);
-         var3.profiles = config.profiles;
          ensureDefaults(var3);
          var3.configVersion = 21;
          config = var3;
