@@ -1279,7 +1279,7 @@ final class Pages {
       List var9 = List.of(
          new PresetItem(
             "slate_gold",
-            "Slate & Gold (Zymu)",
+            "Nebula Slate & Gold",
             "Signature futuristic slate & luxurious gold aesthetic",
             LZConfig.TextStyle.NEON,
             LZConfig.EnterAnim.WORD,
@@ -1362,7 +1362,7 @@ final class Pages {
       var0.add(new Ui.Card().add(new Ui.Custom(var0x -> 56.0F, (var0x, var1x, var2x, var3, var4, var5, var7x, var9x) -> {
          ThemeRenderer.drawCard(var0x, var1x, var2x, var3, var4, 10.0F, false, var9x);
          Themes.Theme var10x = Themes.current();
-         Gfx.textCentered(var0x, "LYRICS ZYMU", "righteous", var1x + var3 / 2.0F, var2x + 10.0F, 10.5F, Col.alpha(var10x.main(), var9x));
+         Gfx.textCentered(var0x, "NEBULA MUSIC", "righteous", var1x + var3 / 2.0F, var2x + 10.0F, 10.5F, Col.alpha(var10x.main(), var9x));
          Gfx.textCentered(var0x, "YOUR VOICE ECHOES THROUGH THE BLOCKS", "poppins", var1x + var3 / 2.0F, var2x + 29.0F, 6.4F, Col.alpha(-658970, var9x));
       }, null)));
    }
