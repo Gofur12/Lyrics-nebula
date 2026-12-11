@@ -44,6 +44,6 @@ public class LyricsZymuClient implements ClientModInitializer {
       AttackEntityCallback.EVENT.register((AttackEntityCallback)(player, level, hand, entity, hit) -> class_1269.field_5811);
       ClientLifecycleEvents.CLIENT_STARTED.register((ClientStarted)client -> MediaManager.get().start());
       ClientLifecycleEvents.CLIENT_STOPPING.register((ClientStopping)client -> MediaManager.get().stop());
-      LyricsZymu.LOG.info("LyricsZymu {} ready", "v2.2-beta");
+      LyricsZymu.LOG.info("Nebula Music {} ready", "v2.2-beta");
    }
 }
