@@ -8,6 +8,7 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.file.Files;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
@@ -253,10 +254,14 @@ public final class LyricsZymuDownloader {
                         if (var3 != null && !var3.isBlank()) {
                            Path var4 = resolveDownloadDir();
                            String var5 = baseFileName(var0);
-                           var2 = var4.resolve(var5 + ".part");
+                           var2 = Files.createTempFile(var4, ".lyricszymu-", ".part");
                            String var6 = downloadStreamToFile(var3, var2, var1);
-                           Path var7 = var4.resolve(var5 + "." + var6);
-                           Files.move(var2, var7, StandardCopyOption.REPLACE_EXISTING);
+                           Path var7 = uniqueDestination(var4, var5, var6);
+                           try {
+                              Files.move(var2, var7, StandardCopyOption.ATOMIC_MOVE);
+                           } catch (AtomicMoveNotSupportedException var16) {
+                              Files.move(var2, var7);
+                           }
                            var2 = null;
                            COMPLETED.put(var1, var7);
                            DOWNLOADED_CACHE.put(var1, Boolean.TRUE);
@@ -294,6 +299,15 @@ public final class LyricsZymuDownloader {
             );
          }
       }
+   }
+
+   private static Path uniqueDestination(Path directory, String baseName, String extension) throws IOException {
+      Path candidate = directory.resolve(baseName + "." + extension);
+      int suffix = 2;
+      while (Files.exists(candidate)) {
+         candidate = directory.resolve(baseName + " (" + suffix++ + ")." + extension);
+      }
+      return candidate;
    }
 
    private static String downloadStreamToFile(String var0, Path var1, String var2) throws IOException {
