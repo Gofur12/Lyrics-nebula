@@ -14,7 +14,6 @@
     "PostChainAccessor",
     "PostPassAccessor",
     "ClientPacketListenerAccessor",
-    "PingDebugMonitorMixin",
     "ChatScreenMixin",
     "PressableWidgetMixin",
     "SliderWidgetMixin",
