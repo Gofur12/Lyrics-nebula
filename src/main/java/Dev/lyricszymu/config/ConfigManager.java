@@ -495,7 +495,7 @@ public final class ConfigManager {
       GROUPS.put(
          "performance",
          new String[]{
-            "autoPerf", "ultraPerf", "targetFps", "quality", "profile", "fpsBoost", "boostBefore"
+            "autoPerf", "ultraPerf", "targetFps", "quality"
          }
       );
       GROUPS.put("positions", new String[]{"topBarX", "topBarY", "screenLyricsX", "screenLyricsY"});
