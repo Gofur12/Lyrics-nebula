@@ -1,4 +1,4 @@
-name: Build LyricsZymu
+name: Validate Prebuilt LyricsZymu JAR
 
 on:
   push:
@@ -24,6 +24,7 @@ jobs:
           distribution: temurin
           java-version: "21"
 
+      # This workflow validates an already-built JAR; it does not compile src/main/java.
       - name: Validate and package supplied Minecraft 1.21.11 mod JAR
         shell: bash
         run: |
@@ -54,7 +55,7 @@ jobs:
 
           cp "$INPUT_JAR" "$OUTPUT_JAR"
           sha256sum "$OUTPUT_JAR"
-          echo "Validated artifact: $OUTPUT_JAR"
+          echo "Validated prebuilt artifact (source compilation is handled separately): $OUTPUT_JAR"
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
