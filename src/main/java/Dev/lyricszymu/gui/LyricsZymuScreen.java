@@ -83,7 +83,7 @@ public class LyricsZymuScreen extends class_437 {
    }
 
    public LyricsZymuScreen(class_437 var1) {
-      super(class_2561.method_43470("Lyrics Zymu"));
+      super(class_2561.method_43470("Nebula Music"));
       this.parent = var1;
    }
 
@@ -308,10 +308,10 @@ public class LyricsZymuScreen extends class_437 {
       this.railY = Anim.approach(this.railY, var28, 14.0F);
       if (var23) {
          Gfx.round(var1, this.px + 9.5F, this.py + 9.5F, 4.5F, 4.5F, 1.0F, Col.alpha(var21, var6));
-         Gfx.text(var1, ">ZYMU", Ui.FB, this.px + 16.5F, this.py + 8.5F, 7.8F, Col.alpha(var21, var6));
+         Gfx.text(var1, ">NEBULA", Ui.FB, this.px + 16.5F, this.py + 8.5F, 7.8F, Col.alpha(var21, var6));
       } else {
          Gfx.circle(var1, this.px + 13.0F, this.py + 12.0F, 3.0F, Col.alpha(var21, var6));
-         Gfx.text(var1, "ZYMU", Ui.FB, this.px + 19.0F, this.py + 8.5F, 8.2F, Col.alpha(var21, var6));
+         Gfx.text(var1, "NEBULA", Ui.FB, this.px + 19.0F, this.py + 8.5F, 8.2F, Col.alpha(var21, var6));
       }
 
       boolean var29 = var20 == UiTheme.LIQUID_GLASS;
@@ -375,7 +375,7 @@ public class LyricsZymuScreen extends class_437 {
       Gfx.text(var1, this.tab.title(), Ui.FB, this.contentX + 2.0F + var59, this.py + 12.0F, 14.0F, Col.alpha(var20.textPrimary, var58));
       float var60 = this.contentX + 2.0F + var59;
       float var61 = this.py + 29.5F;
-      String var62 = var23 ? "> LYRICS ZYMU" : "LYRICS ZYMU";
+      String var62 = var23 ? "> NEBULA MUSIC" : "NEBULA MUSIC";
       Gfx.text(var1, var62, Ui.FB, var60, var61, 6.5F, Col.alpha(var21, var58));
       float var55 = Gfx.textWidth(var62, Ui.FB, 6.5F);
       String var38 = "EARLY ACCESS";
@@ -480,7 +480,7 @@ public class LyricsZymuScreen extends class_437 {
          Gfx.round(var1, this.barX + 1.25F - var67 / 2.0F, this.barY, var67, this.barH, var23 ? 1.0F : var67 / 2.0F, Col.alpha(var68, var6));
       }
 
-      Gfx.text(var1, "Lyrics Zymu v1.2", Ui.F, this.px + 10.0F, this.py + this.ph - 10.5F, 5.6F, Col.alpha(var20.textMuted, var6));
+      Gfx.text(var1, "Nebula Music", Ui.F, this.px + 10.0F, this.py + this.ph - 10.5F, 5.6F, Col.alpha(var20.textMuted, var6));
       Gfx.text(var1, "UI THEME: " + var20.displayName.toUpperCase(), Ui.FB, this.contentX + 2.0F, this.py + this.ph - 10.5F, 5.4F, Col.alpha(var21, var6));
    }
 
