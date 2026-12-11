@@ -11,11 +11,7 @@ import Dev.lyricszymu.media.AppVolume;
 import Dev.lyricszymu.media.MediaManager;
 import Dev.lyricszymu.media.SpotifyWeb;
 import Dev.lyricszymu.media.Track;
-import Dev.lyricszymu.perf.AutoPerf;
-import Dev.lyricszymu.perf.FpsBoost;
-import Dev.lyricszymu.perf.Profiles;
 import Dev.lyricszymu.render.Chroma;
-import Dev.lyricszymu.render.ExtraHud;
 import Dev.lyricszymu.render.Fonts;
 import Dev.lyricszymu.render.Gfx;
 import Dev.lyricszymu.render.KineticLyrics;
@@ -50,14 +46,6 @@ final class Pages {
       -5726977, -3649304, -1019720, -1021334, -481190, -466832, -10819424, -12920632, -8730376, -10848016, -1513232, -1
    };
    private static String pasteStatus;
-   private static final int[] TARGETS = new int[]{0, 60, 90, 120, 144, 240};
-   private static int cachedPerfFps = -1;
-   private static String cachedPerfFpsStr = "0";
-   private static long cachedPerfCostDeci = -1L;
-   private static String cachedPerfCostStr = "";
-   private static int cachedPerfLevel = -2;
-   private static boolean cachedPerfAuto = false;
-   private static String cachedPerfLevelStr = "";
 
    private Pages() {
    }
@@ -873,7 +861,4 @@ final class Pages {
       UiSounds.play(UiSounds.TOGGLE_ON, 1.15F);
    }
 
-   private static void lambda$presets$309(UiTheme var0, LyricsZymuScreen var1) {
-      applyUiTheme(var0, var1);
-   }
 }
