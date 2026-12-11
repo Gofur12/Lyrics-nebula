@@ -65,9 +65,6 @@ public class LZConfig {
    public boolean ultraPerf = false;
    public int targetFps = 60;
    public int quality = 1;
-   public int profile = 0;
-   public boolean fpsBoost = false;
-   public String boostBefore = "";
    public float textOpacity = 1.0F;
    public LZConfig.EnterAnim enterAnim = LZConfig.EnterAnim.WORD;
    public LZConfig.ExitAnim exitAnim = LZConfig.ExitAnim.FLOAT_UP;
