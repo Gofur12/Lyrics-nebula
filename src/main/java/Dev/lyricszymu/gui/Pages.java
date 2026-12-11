@@ -82,9 +82,6 @@ final class Pages {
    static List<Ui.Widget> build(LyricsZymuScreen.Tab var0, LyricsZymuScreen var1, boolean var2) {
       ArrayList var3 = new ArrayList();
       switch (var0) {
-         case PRESETS:
-            presets(var3, var1);
-            break;
          case NOW:
             now(var3, var2, var1);
             break;
@@ -93,21 +90,6 @@ final class Pages {
             break;
          case STYLE:
             style(var3, var1);
-            break;
-         case DISPLAY:
-            display(var3);
-            break;
-         case KEYS:
-            keys(var3);
-            break;
-         case EXTRA:
-            extra(var3, var1);
-            break;
-         case SAVED:
-            saved(var3, var1);
-            break;
-         case PERF:
-            perf(var3, var1);
       }
 
       var3.add(new Ui.Spacer(8.0F));
