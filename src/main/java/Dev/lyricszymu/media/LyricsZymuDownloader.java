@@ -42,6 +42,7 @@ public final class LyricsZymuDownloader {
    private static final int MAX_DOWNLOADED_CACHE = 512;
    private static final Map<String, Float> PROGRESS = new ConcurrentHashMap<>();
    private static final Map<String, Boolean> DOWNLOADING = new ConcurrentHashMap<>();
+   private static final Map<String, Boolean> CANCEL_REQUESTED = new ConcurrentHashMap<>();
    private static final Map<String, Path> COMPLETED = new ConcurrentHashMap<>();
    private static final Map<String, Boolean> DOWNLOADED_CACHE = new ConcurrentHashMap<>();
    private static volatile Map<String, Path> indexedFiles = Collections.emptyMap();
@@ -60,6 +61,19 @@ public final class LyricsZymuDownloader {
 
    public static boolean isDownloading(NativeAudioPlayer.NativeTrack var0) {
       return var0 != null && Boolean.TRUE.equals(DOWNLOADING.get(var0.key()));
+   }
+
+   public static void cancel(NativeAudioPlayer.NativeTrack track) {
+      if (track != null && Boolean.TRUE.equals(DOWNLOADING.get(track.key()))) {
+         CANCEL_REQUESTED.put(track.key(), Boolean.TRUE);
+         statusMessage = "Membatalkan unduhan: " + track.title;
+      }
+   }
+
+   private static void checkCancelled(String key) throws IOException {
+      if (Boolean.TRUE.equals(CANCEL_REQUESTED.get(key)) || Thread.currentThread().isInterrupted()) {
+         throw new IOException("Unduhan dibatalkan");
+      }
    }
 
    public static float progress(NativeAudioPlayer.NativeTrack var0) {
@@ -235,6 +249,7 @@ public final class LyricsZymuDownloader {
       if (var0 != null && !var0.title.isEmpty()) {
          String var1 = var0.key();
          if (!Boolean.TRUE.equals(DOWNLOADING.putIfAbsent(var1, Boolean.TRUE))) {
+            CANCEL_REQUESTED.remove(var1);
             PROGRESS.put(var1, 0.0F);
             statusMessage = "Menyiapkan unduhan: " + var0.title;
             EXEC.execute(
@@ -242,8 +257,10 @@ public final class LyricsZymuDownloader {
                   Path var2 = null;
 
                   try {
+                     checkCancelled(var1);
                      if (var0.localPath == null || !Files.exists(var0.localPath)) {
                         NativeMusicHub.resolveFullAudio(var0);
+                        checkCancelled(var1);
                         String var3 = var0.streamUrl;
                         if ((var3 == null || var3.isBlank())
                            && (var3 = NativeMusicHub.resolveFallbackAudioUrl(var0.artist, var0.title, var0)) != null
@@ -294,6 +311,8 @@ public final class LyricsZymuDownloader {
                      }
 
                      DOWNLOADING.remove(var1);
+                     CANCEL_REQUESTED.remove(var1);
+                     PROGRESS.remove(var1);
                   }
                }
             );
@@ -359,6 +378,7 @@ public final class LyricsZymuDownloader {
 
             int var15;
             while ((var15 = var13.read(var16)) >= 0) {
+               checkCancelled(var2);
                if (var15 != 0) {
                   if (var12 < var11.length) {
                      int var19 = Math.min(var11.length - var12, var15);
