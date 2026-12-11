@@ -5,7 +5,6 @@ import Dev.lyricszymu.config.ConfigManager;
 import Dev.lyricszymu.media.MediaManager;
 import Dev.lyricszymu.perf.AutoPerf;
 import Dev.lyricszymu.render.Chroma;
-import Dev.lyricszymu.render.ExtraHud;
 import Dev.lyricszymu.render.Hud;
 import Dev.lyricszymu.render.LivePing;
 import Dev.lyricszymu.render.WorldLyrics;
@@ -28,8 +27,6 @@ public class LyricsZymuClient implements ClientModInitializer {
       Core.init();
       HudElementRegistry.attachElementBefore(VanillaHudElements.MISC_OVERLAYS, LyricsZymu.id("world_lyrics"), Hud::renderWorldLayer);
       HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, LyricsZymu.id("top_bar"), Hud::renderTopLayer);
-      HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, LyricsZymu.id("extra_hud"), ExtraHud::render);
-      ExtraHud.init();
       ClientTickEvents.END_CLIENT_TICK.register(Keys::tick);
       ClientTickEvents.END_CLIENT_TICK.register(LivePing::tick);
       ClientTickEvents.END_CLIENT_TICK.register(AutoPerf::tick);
