@@ -51,3 +51,24 @@ This repository remains the source package; no music feature behavior or UI was 
 - Run Java 21 source build and test MC 1.21.11, Android/Zalith, and Mobile GLUES.
 
 This audit is documentation only. It does not claim that integration or compilation has been completed.
+
+## Integration audit: initialization, config, and keybind ownership
+
+A second source/host pass identified additional integration constraints. Documentation only; no feature source or UI was changed.
+
+- `Core.init()` is not a neutral music initializer: it loads a separate app settings file, replaces the vanilla HOTBAR HUD element with `GlassHotbar::wrap`, and registers another END_CLIENT_TICK callback for `SpotifyClient.tick()` and the app's `AutoPerf.tick(...)`. Do not call this method unchanged from Nebula's initializer. Split or adapt only the required music-owned initialization after reviewing the GlassHotbar/AutoPerf behavior and preserving any desired functionality.
+- `ConfigManager.dir()` currently writes to Fabric config directory `lyricszymu/config.json`; `Core` writes `lyricszymu/settings.json` through its Storage helper. During integration, explicitly choose a Nebula-owned config subdirectory and migration/compatibility policy. Do not silently redirect or overwrite existing user settings.
+- `Keys.register()` registers eight global keybindings and `Keys.tick()` handles menu/player screens, toggles, lyric offsets, and media controls. Nebula must register these exactly once and coordinate conflicts with its existing keybind category and screen routing.
+- Source `LyricsZymuClient` registers `Keys::tick` independently from `Core::tick`; if both are retained, keep the responsibilities separate and ensure neither is registered twice.
+- Nebula's current mixin config already includes `LevelRendererMixin` and `ClientPacketListenerMixin`, while the source mixin config includes similarly purposed `LevelRendererMixin` and `ClientPacketListenerAccessor`. These are collision-review candidates, not safe blind additions. Compare target methods, injection points, and accessor signatures before merging.
+- Nebula's mixin package is `dev.nebula.client.mixin`; source mixins use `Dev.lyricszymu.mixin`. Preserve source package/resource names until a complete, reference-aware relocation is performed.
+
+### Safe next integration sequence
+
+1. Create a Nebula-owned music subsystem facade with no automatic Fabric registrations in its constructor.
+2. Move only the source-owned startup/shutdown responsibilities behind explicit methods; keep keybind, tick, render, HUD, and lifecycle registration individually owned and invoked once.
+3. Review `Core.init()` side effects before extracting any part of it; do not replace Nebula's HOTBAR renderer as a side effect of starting music.
+4. Resolve config directory migration and keybinding ownership before wiring the subsystem into `NebulaClient`.
+5. Merge mixins only after method-level collision review and a Java 21 compile.
+
+No source integration was committed in this pass because changing initializer ownership before resolving these side effects could change completed feature behavior.
