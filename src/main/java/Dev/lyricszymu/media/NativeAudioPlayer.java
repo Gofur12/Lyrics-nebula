@@ -704,8 +704,14 @@ public final class NativeAudioPlayer {
             this.statusMessage = "Gagal memutar " + var1.title + ": " + var9;
          }
       } finally {
-         this.resolvingAudio = false;
-         this.cleanupOpenAlQueue();
+         if (this.generation == var2) {
+            this.resolvingAudio = false;
+            this.cleanupOpenAlQueue();
+            if (!this.active) {
+               this.freeAlScratch();
+            }
+         }
+
          if (var5 != null) {
             try {
                Files.deleteIfExists(var5);
@@ -715,10 +721,6 @@ public final class NativeAudioPlayer {
             if (this.activeTempFile == var5) {
                this.activeTempFile = null;
             }
-         }
-
-         if (this.generation == var2 && !this.active) {
-            this.freeAlScratch();
          }
       }
 
