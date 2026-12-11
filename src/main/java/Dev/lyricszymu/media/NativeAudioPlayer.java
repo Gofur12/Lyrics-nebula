@@ -1513,7 +1513,7 @@ public final class NativeAudioPlayer {
                }
             } else if (chunkId == 0x64617461) {
                dataOffset = chunkStart;
-               dataLength = chunkLength;
+               dataLength = Math.min(chunkLength, input.length() - chunkStart);
             }
 
             input.seek(chunkEnd + (chunkLength & 1L));
