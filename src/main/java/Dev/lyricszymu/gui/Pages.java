@@ -6,7 +6,6 @@ import Dev.lyricszymu.app.config.Config;
 import Dev.lyricszymu.config.ConfigManager;
 import Dev.lyricszymu.config.LZConfig;
 import Dev.lyricszymu.gui.theme.ThemeRenderer;
-import Dev.lyricszymu.gui.theme.UiTheme;
 import Dev.lyricszymu.media.AppVolume;
 import Dev.lyricszymu.media.MediaManager;
 import Dev.lyricszymu.media.SpotifyWeb;
