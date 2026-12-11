@@ -747,11 +747,4 @@ final class Pages {
       }
    }
 
-   private static void applyUiTheme(UiTheme var0, LyricsZymuScreen var1) {
-      c().uiTheme = var0;
-      ConfigManager.save();
-      var1.rebuildSoon();
-      UiSounds.play(UiSounds.TOGGLE_ON, 1.15F);
-   }
-
 }
