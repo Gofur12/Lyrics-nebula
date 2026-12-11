@@ -1508,18 +1508,24 @@ public final class NativeAudioPlayer {
    }
 
    private boolean playOgg(Path var1, long var2) throws Exception {
+      long var3 = Files.size(var1);
+      if (var3 <= 0L || var3 > Integer.MAX_VALUE) {
+         throw new IOException("OGG file size is not supported");
+      }
+
       byte[] var4 = Files.readAllBytes(var1);
-      ByteBuffer var5 = MemoryUtil.memAlloc(var4.length);
-      IntBuffer var6 = MemoryUtil.memAllocInt(1);
-      IntBuffer var7 = MemoryUtil.memAllocInt(1);
+      ByteBuffer var5 = null;
+      IntBuffer var6 = null;
+      IntBuffer var7 = null;
       ShortBuffer var8 = null;
 
       try {
+         var5 = MemoryUtil.memAlloc((int)var3);
+         var6 = MemoryUtil.memAllocInt(1);
+         var7 = MemoryUtil.memAllocInt(1);
          var5.put(var4);
          var5.flip();
          var8 = STBVorbis.stb_vorbis_decode_memory(var5, var6, var7);
-         MemoryUtil.memFree(var5);
-         var5 = null;
          if (var8 == null) {
             throw new IOException("STBVorbis decode failed");
          }
@@ -1532,8 +1538,14 @@ public final class NativeAudioPlayer {
             MemoryUtil.memFree(var5);
          }
 
-         MemoryUtil.memFree(var6);
-         MemoryUtil.memFree(var7);
+         if (var6 != null) {
+            MemoryUtil.memFree(var6);
+         }
+
+         if (var7 != null) {
+            MemoryUtil.memFree(var7);
+         }
+
          if (var8 != null) {
             MemoryUtil.memFree(var8);
          }
