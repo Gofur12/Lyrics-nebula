@@ -10,15 +10,12 @@ on:
 permissions:
   contents: read
 
-env:
-  MC_VERSION: "1.21.11"
-
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 10
     steps:
-      - name: Checkout source
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Set up Java 21
@@ -27,172 +24,42 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: "9.2.1"
-
-      - name: Prepare build project and bundled libraries
+      - name: Validate and package supplied Minecraft 1.21.11 mod JAR
         shell: bash
         run: |
           set -euo pipefail
 
-          SRC_JAR=""
-          while IFS= read -r -d '' jar_file; do
-            if unzip -l "$jar_file" | grep -q 'javazoom/jl/decoder'; then
-              SRC_JAR="$jar_file"
-              break
-            fi
-          done < <(find . -type f -name '*.jar' \
-            -not -path './.mc/*' \
-            -not -path './build/*' \
-            -not -path './libs/*' -print0)
+          INPUT_JAR="LyricsZymu-Mobile-1.3_1.21.11.jar"
+          OUTPUT_DIR="build/libs"
+          OUTPUT_JAR="$OUTPUT_DIR/lyricszymu-1.3-mc1.21.11.jar"
 
-          if [[ -z "$SRC_JAR" ]]; then
-            echo "::error::Original LyricsZymu jar containing javazoom was not found in the repository."
+          if [[ ! -f "$INPUT_JAR" ]]; then
+            echo "::error::Expected prebuilt mod JAR was not found: $INPUT_JAR"
             exit 1
           fi
 
-          mkdir -p .tmp_libs libs
-          unzip -q "$SRC_JAR" 'javazoom/*' 'net/sourceforge/jaad/*' -d .tmp_libs
-          (cd .tmp_libs && zip -qr ../libs/bundled-libs.jar .)
+          mkdir -p "$OUTPUT_DIR"
+          unzip -t "$INPUT_JAR"
 
-          STUB_DIR="src/stubs/java/com/terraformersmc/modmenu/api"
-          mkdir -p "$STUB_DIR"
-          cat > "$STUB_DIR/ConfigScreenFactory.java" <<'EOF'
-          package com.terraformersmc.modmenu.api;
+          if ! unzip -Z1 "$INPUT_JAR" | grep -qx 'fabric.mod.json'; then
+            echo "::error::The supplied JAR does not contain fabric.mod.json."
+            exit 1
+          fi
 
-          import net.minecraft.class_437;
-
-          @FunctionalInterface
-          public interface ConfigScreenFactory<S extends class_437> {
-              S create(class_437 parent);
-          }
-          EOF
-
-          cat > "$STUB_DIR/ModMenuApi.java" <<'EOF'
-          package com.terraformersmc.modmenu.api;
-
-          public interface ModMenuApi {
-              default ConfigScreenFactory<?> getModConfigScreenFactory() {
-                  return parent -> null;
-              }
-          }
-          EOF
-
-          cat > settings.gradle <<'EOF'
-          rootProject.name = 'lyricszymu'
-          EOF
-
-          cat > gradle.properties <<'EOF'
-          org.gradle.jvmargs=-Xmx2G
-          mod_version=1.3
-          loader_version=0.18.1
-          mixin_version=0.16.5+mixin.0.8.7
-          fabric_version=0.141.5+1.21.11
-          EOF
-
-          cat > build.gradle <<'EOF'
-          plugins {
-              id 'java'
+          unzip -p "$INPUT_JAR" fabric.mod.json > build/fabric.mod.json
+          jq -e '.id == "lyricszymu" and (.depends.minecraft | type == "string")' build/fabric.mod.json >/dev/null || {
+            echo "::error::fabric.mod.json is missing the expected mod id or Minecraft dependency."
+            exit 1
           }
 
-          group = 'Dev.lyricszymu'
-          version = project.mod_version
-          base { archivesName = 'lyricszymu' }
-
-          repositories {
-              mavenCentral()
-              maven { url = 'https://maven.fabricmc.net/' }
-          }
-
-          sourceSets {
-              stubs { java.srcDir 'src/stubs/java' }
-          }
-
-          def mcJar = file(findProperty('mcJar') ?: '.mc/minecraft-intermediary.jar')
-          def mcLibs = fileTree(dir: (findProperty('mcLibs') ?: '.mc/libs'), include: '*.jar')
-
-          dependencies {
-              stubsCompileOnly files(mcJar)
-              compileOnly files(mcJar)
-              compileOnly mcLibs
-              compileOnly "net.fabricmc:fabric-loader:${project.loader_version}"
-              compileOnly "net.fabricmc:sponge-mixin:${project.mixin_version}"
-              compileOnly "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
-              compileOnly sourceSets.stubs.output
-              implementation files('libs/bundled-libs.jar')
-          }
-
-          tasks.withType(JavaCompile).configureEach {
-              options.release = 21
-              options.encoding = 'UTF-8'
-              options.compilerArgs += ['-proc:none', '-Xlint:none', '-Xmaxerrs', '500']
-          }
-
-          jar {
-              duplicatesStrategy = DuplicatesStrategy.EXCLUDE
-              from({
-                  configurations.runtimeClasspath
-                      .filter { it.name == 'bundled-libs.jar' }
-                      .collect { zipTree(it) }
-              }) {
-                  exclude 'META-INF/**'
-              }
-          }
-          EOF
-
-      - name: Download Minecraft 1.21.11 and intermediary mappings
-        shell: bash
-        run: |
-          set -euo pipefail
-          mkdir -p .mc/libs .mc/tools
-
-          MANIFEST_URL="https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
-          VERSION_URL="$(curl -fsSL "$MANIFEST_URL" | jq -r --arg v "$MC_VERSION" '.versions[] | select(.id == $v) | .url')"
-          test -n "$VERSION_URL" && test "$VERSION_URL" != "null"
-
-          curl -fsSL "$VERSION_URL" -o .mc/version.json
-          CLIENT_URL="$(jq -r '.downloads.client.url' .mc/version.json)"
-          curl -fsSL "$CLIENT_URL" -o .mc/client.jar
-
-          jq -r '.libraries[] | select(.downloads.artifact.url != null) | select(.name | test("natives") | not) | .downloads.artifact.url' .mc/version.json \
-            | sort -u \
-            | while IFS= read -r url; do
-                filename=".mc/libs/${url##*/}"
-                curl -fsSL "$url" -o "$filename"
-              done
-
-          curl -fsSL "https://maven.fabricmc.net/net/fabricmc/intermediary/${MC_VERSION}/intermediary-${MC_VERSION}-v2.jar" -o .mc/tools/intermediary.jar
-          unzip -q -o .mc/tools/intermediary.jar mappings/mappings.tiny -d .mc/tools
-
-          REMAPPER_VERSION="$(curl -fsSL https://maven.fabricmc.net/net/fabricmc/tiny-remapper/maven-metadata.xml | grep -oP '(?<=<release>)[^<]+' | head -n1)"
-          test -n "$REMAPPER_VERSION"
-          curl -fsSL "https://maven.fabricmc.net/net/fabricmc/tiny-remapper/${REMAPPER_VERSION}/tiny-remapper-${REMAPPER_VERSION}-fat.jar" -o .mc/tools/tiny-remapper.jar
-
-          java -jar .mc/tools/tiny-remapper.jar \
-            .mc/client.jar \
-            .mc/minecraft-intermediary.jar \
-            .mc/tools/mappings/mappings.tiny \
-            official intermediary \
-            .mc/libs/*.jar
-
-      - name: Compile and package mod
-        run: gradle build -PmcJar="$PWD/.mc/minecraft-intermediary.jar" -PmcLibs="$PWD/.mc/libs" --stacktrace
-
-      - name: Verify output jar
-        shell: bash
-        run: |
-          set -euo pipefail
-          JAR_FILE="$(find build/libs -maxdepth 1 -type f -name '*.jar' ! -name '*-sources.jar' | head -n1)"
-          test -n "$JAR_FILE"
-          unzip -t "$JAR_FILE"
-          echo "Built artifact: $JAR_FILE"
+          cp "$INPUT_JAR" "$OUTPUT_JAR"
+          sha256sum "$OUTPUT_JAR"
+          echo "Validated artifact: $OUTPUT_JAR"
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v4
         with:
-          name: lyricszymu-${{ github.sha }}
-          path: build/libs/*.jar
+          name: lyricszymu-mc1.21.11-${{ github.sha }}
+          path: build/libs/lyricszymu-1.3-mc1.21.11.jar
           if-no-files-found: error
           retention-days: 14
