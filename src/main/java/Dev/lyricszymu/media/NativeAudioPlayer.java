@@ -819,6 +819,16 @@ public final class NativeAudioPlayer {
             this.alBuffers = null;
          }
 
+         if (this.alSource == 0 && this.alBuffers != null) {
+            for (int buffer : this.alBuffers) {
+               if (buffer != 0 && AL10.alIsBuffer(buffer)) {
+                  AL10.alDeleteBuffers(buffer);
+               }
+            }
+            this.alBuffers = null;
+            AL10.alGetError();
+         }
+
          if (this.alSource == 0) {
             AL10.alGetError();
             int source = AL10.alGenSources();
