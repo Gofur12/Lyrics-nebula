@@ -44,7 +44,7 @@ public abstract class GameMenuScreenMixin {
       int background = hovered ? ThemeRenderer.getSurfaceHoverBg() : ThemeRenderer.getSurfaceBg();
       Gfx.roundGradient(context, x, y, width, height, 7.0F, Col.alpha(background, 0.98F), Col.alpha(ThemeRenderer.getSurfaceAltBg(), 0.98F));
       Gfx.roundOutline(context, x, y, width, height, 7.0F, 0.8F, Col.alpha(accent, 0.9F));
-      Gfx.textCentered(context, "Nebula Music", Ui.FB, x + width / 2.0F, y + 7.0F, 7.0F, Col.alpha(ThemeRenderer.getTextPrimary(), 1.0F));
+      Gfx.textCentered(context, Ui.tr("lyricszymu.player.pause_button"), Ui.FB, x + width / 2.0F, y + 7.0F, 7.0F, Col.alpha(ThemeRenderer.getTextPrimary(), 1.0F));
    }
 
    @Inject(method = "method_25402", at = @At("HEAD"), cancellable = true, require = 0)
