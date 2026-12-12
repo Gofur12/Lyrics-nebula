@@ -107,6 +107,8 @@ jobs:
               compileOnly files(mcJar)
               compileOnly mcLibs
               compileOnly "net.fabricmc:fabric-loader:${project.loader_version}"
+              // Fabric Loader exposes Mixin at runtime, but its POM does not provide it on this compile classpath.
+              compileOnly "net.fabricmc:sponge-mixin:0.17.5+mixin.0.8.7"
               compileOnly "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
               compileOnly sourceSets.stubs.output
               implementation files('libs/bundled-libs.jar')
