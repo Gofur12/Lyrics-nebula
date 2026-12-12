@@ -107,11 +107,23 @@ jobs:
               compileOnly files(mcJar)
               compileOnly mcLibs
               compileOnly "net.fabricmc:fabric-loader:${project.loader_version}"
-              // Fabric Loader exposes Mixin at runtime, but its POM does not provide it on this compile classpath.
               compileOnly "net.fabricmc:sponge-mixin:0.17.5+mixin.0.8.7"
               compileOnly "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+              compileOnly files('LyricsZymu-Mobile-1.3_1.21.11.jar')
               compileOnly sourceSets.stubs.output
               implementation files('libs/bundled-libs.jar')
+          }
+
+          // Compile only the pause-menu launcher patch. The checked-in Java tree is
+          // decompiled and contains raw-type artifacts, so compiling every source file
+          // would reject unrelated legacy classes.
+          tasks.register('compileUiPatch', JavaCompile) {
+              source = files('src/main/java/Dev/lyricszymu/mixin/GameMenuScreenMixin.java')
+              classpath = sourceSets.main.compileClasspath
+              destinationDirectory = layout.buildDirectory.dir('ui-patch-classes')
+              options.release = 21
+              options.encoding = 'UTF-8'
+              options.compilerArgs += ['-proc:none', '-Xlint:none']
           }
 
           tasks.withType(JavaCompile).configureEach {
@@ -150,10 +162,28 @@ jobs:
           java -jar .mc/tools/tiny-remapper.jar .mc/client.jar .mc/minecraft-intermediary.jar \
             .mc/tools/mappings/mappings.tiny official intermediary .mc/libs/*.jar
 
-      - name: Build
-        run: gradle build -PmcJar="$PWD/.mc/minecraft-intermediary.jar" -PmcLibs="$PWD/.mc/libs" --stacktrace
+      - name: Compile touch launcher and patch the supplied JAR
+        shell: bash
+        run: |
+          set -euo pipefail
+          INPUT_JAR="LyricsZymu-Mobile-1.3_1.21.11.jar"
+          OUTPUT_DIR="build/libs"
+          OUTPUT_JAR="$OUTPUT_DIR/lyricszymu-1.3-mc1.21.11.jar"
+
+          gradle compileUiPatch -PmcJar="$PWD/.mc/minecraft-intermediary.jar" -PmcLibs="$PWD/.mc/libs" --stacktrace
+
+          mkdir -p "$OUTPUT_DIR"
+          cp "$INPUT_JAR" "$OUTPUT_JAR"
+          jar uf "$OUTPUT_JAR" \
+            -C build/ui-patch-classes Dev/lyricszymu/mixin/GameMenuScreenMixin.class \
+            -C src/main/resources assets/lyricszymu/lang/en_us.json \
+            -C src/main/resources assets/lyricszymu/lang/id_id.json
+
+          unzip -t "$OUTPUT_JAR"
+          unzip -p "$OUTPUT_JAR" Dev/lyricszymu/mixin/GameMenuScreenMixin.class | test -s
+          sha256sum "$OUTPUT_JAR"
 
       - uses: actions/upload-artifact@v4
         with:
           name: lyricszymu-jar
-          path: build/libs/*.jar
+          path: build/libs/lyricszymu-1.3-mc1.21.11.jar
