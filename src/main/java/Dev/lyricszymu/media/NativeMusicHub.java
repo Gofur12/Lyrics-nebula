@@ -343,10 +343,7 @@ public final class NativeMusicHub {
                      List var21 = fetchSpotifyCatalogMore(var2, var20);
                      synchronized (SESSION_LOCK) {
                         if (var2.generation == SPOTIFY_GEN.get() && !var21.isEmpty()) {
-                           int var23 = 100 - SPOTIFY_LIST.size();
-                           if (var23 > 0) {
-                              SPOTIFY_LIST.addAll(var21.size() > var23 ? var21.subList(0, var23) : var21);
-                           }
+                           appendUniqueTracks(SPOTIFY_LIST, var21, MAX_SEARCH_RESULTS);
                         }
 
                         if (SPOTIFY_LIST.size() >= 100) {
@@ -383,10 +380,7 @@ public final class NativeMusicHub {
                List var5 = fetchYoutubeMusicMore(var2, var4);
                synchronized (SESSION_LOCK) {
                   if (var2.generation == YTM_GEN.get() && !var5.isEmpty()) {
-                     int var7 = 100 - YTM_LIST.size();
-                     if (var7 > 0) {
-                        YTM_LIST.addAll(var5.size() > var7 ? var5.subList(0, var7) : var5);
-                     }
+                     appendUniqueTracks(YTM_LIST, var5, MAX_SEARCH_RESULTS);
                   }
 
                   if (YTM_LIST.size() >= 100) {
@@ -412,6 +406,34 @@ public final class NativeMusicHub {
                }
             }
          });
+      }
+   }
+
+   private static void appendUniqueTracks(
+      CopyOnWriteArrayList<NativeAudioPlayer.NativeTrack> target,
+      List<NativeAudioPlayer.NativeTrack> incoming,
+      int limit
+   ) {
+      if (target == null || incoming == null || incoming.isEmpty()) {
+         return;
+      }
+
+      Set<String> existingKeys = new HashSet<>();
+      for (NativeAudioPlayer.NativeTrack track : target) {
+         if (track != null) {
+            existingKeys.add(track.key());
+         }
+      }
+
+      for (NativeAudioPlayer.NativeTrack track : incoming) {
+         if (track == null || target.size() >= limit) {
+            break;
+         }
+
+         String key = track.key();
+         if (key != null && !key.isBlank() && existingKeys.add(key)) {
+            target.add(track);
+         }
       }
    }
 
