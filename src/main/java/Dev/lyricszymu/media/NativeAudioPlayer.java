@@ -122,11 +122,15 @@ public final class NativeAudioPlayer {
    }
 
    public List<NativeAudioPlayer.NativeTrack> queue() {
-      return Collections.unmodifiableList(new ArrayList<>(this.queue));
+      synchronized (this.lock) {
+         return Collections.unmodifiableList(new ArrayList<>(this.queue));
+      }
    }
 
    public int queueIndex() {
-      return this.queueIndex;
+      synchronized (this.lock) {
+         return this.queueIndex;
+      }
    }
 
    public String activePlaylistId() {
