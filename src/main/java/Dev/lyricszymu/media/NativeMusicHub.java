@@ -46,6 +46,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -116,6 +117,7 @@ public final class NativeMusicHub {
    private static final CopyOnWriteArrayList<NativeAudioPlayer.NativeTrack> YTM_LIST = new CopyOnWriteArrayList<>();
    private static final CopyOnWriteArrayList<NativeAudioPlayer.NativeTrack> LOCAL_LIST = new CopyOnWriteArrayList<>();
    private static final Object SESSION_LOCK = new Object();
+   private static final AtomicInteger SEARCH_PENDING = new AtomicInteger(0);
    private static final AtomicLong SPOTIFY_GEN = new AtomicLong(0L);
    private static final AtomicLong YTM_GEN = new AtomicLong(0L);
    private static volatile NativeMusicHub.SearchSession spotifySession = null;
@@ -218,6 +220,7 @@ public final class NativeMusicHub {
       }
 
       final long generation = requestGeneration;
+      SEARCH_PENDING.incrementAndGet();
       loading = true;
       status = normalizedQuery.isEmpty() ? "Memuat " + channel.label + "..." : "Mencari di " + channel.label + ": " + normalizedQuery;
       EXEC.submit(() -> {
@@ -291,11 +294,7 @@ public final class NativeMusicHub {
                status = "Gagal memuat " + channel.label + ": " + error.getMessage();
             }
          } finally {
-            if (channel == NativeMusicHub.Channel.LOCAL
-               || (channel == NativeMusicHub.Channel.SPOTIFY && generation == SPOTIFY_GEN.get())
-               || (channel == NativeMusicHub.Channel.YTMUSIC && generation == YTM_GEN.get())) {
-               loading = false;
-            }
+            loading = SEARCH_PENDING.decrementAndGet() > 0;
             if (callback != null) {
                callback.run();
             }
