@@ -34,7 +34,7 @@ public abstract class GameMenuScreenMixin {
    
    @Inject(method = "method_25394", at = @At("TAIL"), require = 0)
    private void lyricszymu$renderMusicLauncher(class_332 context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
-      class_437 screen = (class_437)this;
+      class_437 screen = (class_437)(Object)this;
       float width = 108.0F;
       float height = 22.0F;
       float x = screen.field_22789 - width - 12.0F;
@@ -50,7 +50,7 @@ public abstract class GameMenuScreenMixin {
    @Inject(method = "method_25402", at = @At("HEAD"), cancellable = true, require = 0)
    private void lyricszymu$openMusicFromPause(class_11909 click, CallbackInfoReturnable<Boolean> cir) {
       if (click != null && click.method_74245() == 0) {
-         class_437 screen = (class_437)this;
+         class_437 screen = (class_437)(Object)this;
          float width = 108.0F;
          float height = 22.0F;
          float x = screen.field_22789 - width - 12.0F;
