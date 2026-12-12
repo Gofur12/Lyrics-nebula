@@ -210,6 +210,7 @@
   "lyricszymu.theme.nether": "Nether",
   "key.lyricszymu.player": "Open the player",
   "lyricszymu.player.title": "Pusat Musik",
+  "lyricszymu.player.pause_button": "Nebula Music",
   "lyricszymu.player.hint": "Click a line or the time to jump · Space play/pause · ← → song · ↑ ↓ volume · Esc close",
   "lyricszymu.opt.open_player": "Music player",
   "lyricszymu.opt.open_player.desc": "Big controls and the full lyrics in game",
