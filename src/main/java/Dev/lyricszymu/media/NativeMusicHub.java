@@ -206,95 +206,98 @@ public final class NativeMusicHub {
       }
    }
 
-   public static void search(NativeMusicHub.Channel var0, String var1, Runnable var2) {
-      String var3 = var1 == null ? "" : var1.trim();
-      loading = true;
-      if (var0 == NativeMusicHub.Channel.SPOTIFY) {
-         SPOTIFY_GEN.incrementAndGet();
+   public static void search(NativeMusicHub.Channel channel, String query, Runnable callback) {
+      String normalizedQuery = query == null ? "" : query.trim();
+      long requestGeneration = -1L;
+      if (channel == NativeMusicHub.Channel.SPOTIFY) {
+         requestGeneration = SPOTIFY_GEN.incrementAndGet();
          loadingMoreSpotify = false;
-      } else if (var0 == NativeMusicHub.Channel.YTMUSIC) {
-         YTM_GEN.incrementAndGet();
+      } else if (channel == NativeMusicHub.Channel.YTMUSIC) {
+         requestGeneration = YTM_GEN.incrementAndGet();
          loadingMoreYtm = false;
       }
 
-      status = var3.isEmpty() ? "Memuat " + var0.label + "..." : "Mencari di " + var0.label + ": " + var3;
+      final long generation = requestGeneration;
+      loading = true;
+      status = normalizedQuery.isEmpty() ? "Memuat " + channel.label + "..." : "Mencari di " + channel.label + ": " + normalizedQuery;
       EXEC.submit(() -> {
+         boolean currentRequest = true;
          try {
-            List var3x;
-            if (var0 == NativeMusicHub.Channel.SPOTIFY) {
-               long var4 = SPOTIFY_GEN.get();
-               lastSpotifyQuery = var3;
-               String var6 = "SPOTIFY|" + var3.toLowerCase(Locale.ROOT);
-               NativeMusicHub.CachedSearch var7 = getCachedSearch(var6);
-               if (var7 != null) {
-                  var3x = new ArrayList<>(var7.tracks);
-                  synchronized (SESSION_LOCK) {
-                     if (var4 == SPOTIFY_GEN.get()) {
-                        SPOTIFY_LIST.clear();
-                        SPOTIFY_LIST.addAll(var3x);
-                        spotifySession = new NativeMusicHub.SearchSession(var7.session, var4);
-                     }
-                  }
+            List<NativeAudioPlayer.NativeTrack> results;
+            if (channel == NativeMusicHub.Channel.SPOTIFY) {
+               lastSpotifyQuery = normalizedQuery;
+               String cacheKey = "SPOTIFY|" + normalizedQuery.toLowerCase(Locale.ROOT);
+               NativeMusicHub.CachedSearch cached = getCachedSearch(cacheKey);
+               NativeMusicHub.SearchSession session;
+               if (cached != null) {
+                  results = new ArrayList<>(cached.tracks);
+                  session = new NativeMusicHub.SearchSession(cached.session, generation);
                } else {
-                  NativeMusicHub.SearchSession var29 = new NativeMusicHub.SearchSession(var4, var3);
-                  var3x = fetchSpotifyCatalogSession(var29, 65);
-                  if (!var3x.isEmpty()) {
-                     putCachedSearch(var6, var3x, var29);
-                  }
-
-                  synchronized (SESSION_LOCK) {
-                     if (var4 == SPOTIFY_GEN.get()) {
-                        SPOTIFY_LIST.clear();
-                        SPOTIFY_LIST.addAll(var3x);
-                        spotifySession = var29;
-                     }
+                  session = new NativeMusicHub.SearchSession(generation, normalizedQuery);
+                  results = fetchSpotifyCatalogSession(session, INITIAL_SEARCH_TARGET);
+                  if (!results.isEmpty()) {
+                     putCachedSearch(cacheKey, results, session);
                   }
                }
-            } else if (var0 == NativeMusicHub.Channel.YTMUSIC) {
-               long var26 = YTM_GEN.get();
-               lastYtmQuery = var3;
-               String var27 = var3.isEmpty() ? "official audio top hits" : var3;
-               String var28 = "YTMUSIC|" + var27.toLowerCase(Locale.ROOT);
-               NativeMusicHub.CachedSearch var30 = getCachedSearch(var28);
-               if (var30 != null) {
-                  var3x = new ArrayList<>(var30.tracks);
-                  synchronized (SESSION_LOCK) {
-                     if (var26 == YTM_GEN.get()) {
-                        YTM_LIST.clear();
-                        YTM_LIST.addAll(var3x);
-                        ytmSession = new NativeMusicHub.SearchSession(var30.session, var26);
-                     }
-                  }
-               } else {
-                  NativeMusicHub.SearchSession var32 = new NativeMusicHub.SearchSession(var26, var27);
-                  var3x = fetchYoutubeMusicSession(var32, 65);
-                  if (!var3x.isEmpty()) {
-                     putCachedSearch(var28, var3x, var32);
-                  }
 
-                  synchronized (SESSION_LOCK) {
-                     if (var26 == YTM_GEN.get()) {
-                        YTM_LIST.clear();
-                        YTM_LIST.addAll(var3x);
-                        ytmSession = var32;
-                     }
+               synchronized (SESSION_LOCK) {
+                  currentRequest = generation == SPOTIFY_GEN.get();
+                  if (currentRequest) {
+                     SPOTIFY_LIST.clear();
+                     SPOTIFY_LIST.addAll(results);
+                     spotifySession = session;
+                  }
+               }
+            } else if (channel == NativeMusicHub.Channel.YTMUSIC) {
+               lastYtmQuery = normalizedQuery;
+               String searchQuery = normalizedQuery.isEmpty() ? "official audio top hits" : normalizedQuery;
+               String cacheKey = "YTMUSIC|" + searchQuery.toLowerCase(Locale.ROOT);
+               NativeMusicHub.CachedSearch cached = getCachedSearch(cacheKey);
+               NativeMusicHub.SearchSession session;
+               if (cached != null) {
+                  results = new ArrayList<>(cached.tracks);
+                  session = new NativeMusicHub.SearchSession(cached.session, generation);
+               } else {
+                  session = new NativeMusicHub.SearchSession(generation, searchQuery);
+                  results = fetchYoutubeMusicSession(session, INITIAL_SEARCH_TARGET);
+                  if (!results.isEmpty()) {
+                     putCachedSearch(cacheKey, results, session);
+                  }
+               }
+
+               synchronized (SESSION_LOCK) {
+                  currentRequest = generation == YTM_GEN.get();
+                  if (currentRequest) {
+                     YTM_LIST.clear();
+                     YTM_LIST.addAll(results);
+                     ytmSession = session;
                   }
                }
             } else {
-               lastLocalQuery = var3;
-               var3x = scanLocalMusic(var3);
+               lastLocalQuery = normalizedQuery;
+               results = scanLocalMusic(normalizedQuery);
                LOCAL_LIST.clear();
-               LOCAL_LIST.addAll(var3x);
+               LOCAL_LIST.addAll(results);
             }
 
-            status = var3x.isEmpty() ? "Tidak ada hasil di " + var0.label : "Menampilkan " + var3x.size() + " lagu di " + var0.label;
-         } catch (Throwable var24) {
-            LyricsZymu.LOG.warn("[LyricsZymu] MusicHub search error: {}", var24.toString());
-            status = "Gagal memuat " + var0.label + ": " + var24.getMessage();
+            if (currentRequest) {
+               status = results.isEmpty() ? "Tidak ada hasil di " + channel.label : "Menampilkan " + results.size() + " lagu di " + channel.label;
+            }
+         } catch (Throwable error) {
+            LyricsZymu.LOG.warn("[LyricsZymu] MusicHub search error: {}", error.toString());
+            if (channel == NativeMusicHub.Channel.LOCAL
+               || (channel == NativeMusicHub.Channel.SPOTIFY && generation == SPOTIFY_GEN.get())
+               || (channel == NativeMusicHub.Channel.YTMUSIC && generation == YTM_GEN.get())) {
+               status = "Gagal memuat " + channel.label + ": " + error.getMessage();
+            }
          } finally {
-            loading = false;
-            if (var2 != null) {
-               var2.run();
+            if (channel == NativeMusicHub.Channel.LOCAL
+               || (channel == NativeMusicHub.Channel.SPOTIFY && generation == SPOTIFY_GEN.get())
+               || (channel == NativeMusicHub.Channel.YTMUSIC && generation == YTM_GEN.get())) {
+               loading = false;
+            }
+            if (callback != null) {
+               callback.run();
             }
          }
       });
