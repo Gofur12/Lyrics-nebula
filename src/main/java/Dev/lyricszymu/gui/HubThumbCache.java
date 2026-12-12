@@ -211,7 +211,9 @@ public final class HubThumbCache {
          }
 
          if (var6 == null || var6.length == 0 || var3 != EPOCH.get()) {
-            FAILED.put(var0, System.currentTimeMillis());
+            if (var3 == EPOCH.get()) {
+               FAILED.put(var0, System.currentTimeMillis());
+            }
             return;
          }
 
@@ -222,7 +224,9 @@ public final class HubThumbCache {
 
          BufferedImage var7 = ImageIO.read(new ByteArrayInputStream(var6));
          if (var7 == null) {
-            FAILED.put(var0, System.currentTimeMillis());
+            if (var3 == EPOCH.get()) {
+               FAILED.put(var0, System.currentTimeMillis());
+            }
             return;
          }
 
@@ -236,8 +240,13 @@ public final class HubThumbCache {
          }
 
          READY_PIXELS.put(var0, var8);
+         if (var3 != EPOCH.get()) {
+            READY_PIXELS.remove(var0, var8);
+         }
       } catch (Throwable var12) {
-         FAILED.put(var0, System.currentTimeMillis());
+         if (var3 == EPOCH.get()) {
+            FAILED.put(var0, System.currentTimeMillis());
+         }
          return;
       } finally {
          IN_FLIGHT.remove(var0, var3);
