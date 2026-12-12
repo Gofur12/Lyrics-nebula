@@ -70,7 +70,7 @@ public final class NativeAudioPlayer {
    private volatile long lastStateNanos = System.nanoTime();
    private volatile long estimatedTotalMs = 0L;
    private volatile long pendingSeekMs = -1L;
-   private static final ExecutorService COVER_EXEC = Executors.newSingleThreadExecutor(var0 -> {
+   private static final ExecutorService COVER_EXEC = Executors.newFixedThreadPool(2, var0 -> {
       Thread var1 = new Thread(var0, "LyricsZymu-NativeCover");
       var1.setDaemon(true);
       return var1;
