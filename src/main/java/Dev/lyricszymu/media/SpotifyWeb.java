@@ -39,15 +39,17 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.ExecutorService;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import net.minecraft.class_156;
 
 public final class SpotifyWeb {
    public static final String REDIRECT = "http://127.0.0.1:8789/callback";
    private static final String SCOPES = "user-read-playback-state user-read-currently-playing user-modify-playback-state user-library-read playlist-read-private user-read-recently-played";
    private static final HttpClient JSON_CLIENT = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5L)).followRedirects(Redirect.NORMAL).build();
-   private static final ExecutorService EXEC = Executors.newSingleThreadExecutor(var0 -> {
+   private static final ScheduledExecutorService EXEC = Executors.newSingleThreadScheduledExecutor(var0 -> {
       Thread var1 = new Thread(var0, "LyricsZymu-SpotifyAction");
       var1.setDaemon(true);
       return var1;
@@ -87,7 +89,7 @@ public final class SpotifyWeb {
    private static volatile String activeView = "search";
    private static volatile String lastQuery = "";
    private static volatile int pendingVolPct = -1;
-   private static volatile long lastVolSentMs = 0L;
+   private static ScheduledFuture<?> pendingVolTask;
 
    private SpotifyWeb() {
    }
@@ -198,18 +200,7 @@ public final class SpotifyWeb {
             sMuted = true;
          }
 
-         pendingVolPct = var1;
-         long var2 = System.currentTimeMillis();
-         if (var2 - lastVolSentMs >= 180L) {
-            lastVolSentMs = var2;
-            EXEC.execute(() -> {
-               int var0x = pendingVolPct;
-               if (var0x >= 0) {
-                  pendingVolPct = -1;
-                  sendVolumePct(var0x);
-               }
-            });
-         }
+         queueVolumePct(var1);
       }
    }
 
@@ -219,8 +210,28 @@ public final class SpotifyWeb {
          sMuted = var1 = !muted();
          int var0;
          sVolumePercent = var0 = var1 ? 0 : Math.max(15, sUnmuteVolume);
-         EXEC.execute(() -> sendVolumePct(var0));
+         queueVolumePct(var0);
       }
+   }
+
+   private static synchronized void queueVolumePct(int percent) {
+      pendingVolPct = Math.max(0, Math.min(100, percent));
+      if (pendingVolTask != null) {
+         pendingVolTask.cancel(false);
+      }
+
+      pendingVolTask = EXEC.schedule(() -> {
+         int value;
+         synchronized (SpotifyWeb.class) {
+            value = pendingVolPct;
+            pendingVolPct = -1;
+            pendingVolTask = null;
+         }
+
+         if (value >= 0) {
+            sendVolumePct(value);
+         }
+      }, 180L, TimeUnit.MILLISECONDS);
    }
 
    private static void sendVolumePct(int var0) {
