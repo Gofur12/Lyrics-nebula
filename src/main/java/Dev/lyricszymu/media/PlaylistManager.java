@@ -116,8 +116,6 @@ public final class PlaylistManager {
    private void loadFromDisk() {
       synchronized (this.lock) {
          if (!this.loaded) {
-            this.loaded = true;
-
             try {
                Path var11 = filePath();
                if (var11 != null && Files.exists(var11) && Files.isRegularFile(var11)) {
@@ -159,6 +157,7 @@ public final class PlaylistManager {
             }
 
             this.rebuildSnapshotLocked();
+            this.loaded = true;
          }
       }
    }
