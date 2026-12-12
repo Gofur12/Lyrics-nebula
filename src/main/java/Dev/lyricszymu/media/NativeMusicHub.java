@@ -395,9 +395,12 @@ public final class NativeMusicHub {
                LyricsZymu.LOG.warn("[LyricsZymu] MusicHub loadMore error: {}", var17.toString());
                return;
             } finally {
+               // A stale pagination task must not clear the loading flag of a newer search.
                if (var0 == NativeMusicHub.Channel.SPOTIFY) {
-                  loadingMoreSpotify = false;
-               } else {
+                  if (var2.generation == SPOTIFY_GEN.get()) {
+                     loadingMoreSpotify = false;
+                  }
+               } else if (var2.generation == YTM_GEN.get()) {
                   loadingMoreYtm = false;
                }
 
