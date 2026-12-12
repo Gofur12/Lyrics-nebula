@@ -21,7 +21,6 @@ import java.util.Collections;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import java.util.Set;
 import java.util.Map.Entry;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
@@ -69,7 +68,7 @@ public final class HubThumbCache {
       .build();
    private static final Map<String, HubThumbCache.ThumbEntry> TEXTURES = new LinkedHashMap<>(32, 0.75F, true);
    private static final ConcurrentHashMap<String, int[]> READY_PIXELS = new ConcurrentHashMap<>();
-   private static final Set<String> IN_FLIGHT = ConcurrentHashMap.newKeySet();
+   private static final ConcurrentHashMap<String, Integer> IN_FLIGHT = new ConcurrentHashMap<>();
    private static final ConcurrentHashMap<String, Long> LAST_SEEN_FRAME = new ConcurrentHashMap<>();
    private static final Map<String, Long> FAILED = Collections.synchronizedMap(new LinkedHashMap<String, Long>(64, 0.75F, true) {
       @Override
@@ -175,9 +174,17 @@ public final class HubThumbCache {
             }
          }
 
-         if (!READY_PIXELS.containsKey(var6) && !isRecentlyFailed(var6) && IN_FLIGHT.size() < 16 && IN_FLIGHT.add(var6)) {
-            int var12 = EPOCH.get();
-            EXEC.submit(() -> loadTask(var6, var7, var12));
+         int var12 = EPOCH.get();
+         if (!READY_PIXELS.containsKey(var6)
+            && !isRecentlyFailed(var6)
+            && IN_FLIGHT.size() < 16
+            && IN_FLIGHT.putIfAbsent(var6, var12) == null) {
+            try {
+               EXEC.submit(() -> loadTask(var6, var7, var12));
+            } catch (Throwable var13) {
+               IN_FLIGHT.remove(var6, var12);
+               FAILED.put(var6, System.currentTimeMillis());
+            }
          }
 
          return false;
@@ -233,7 +240,7 @@ public final class HubThumbCache {
          FAILED.put(var0, System.currentTimeMillis());
          return;
       } finally {
-         IN_FLIGHT.remove(var0);
+         IN_FLIGHT.remove(var0, var3);
       }
    }
 
