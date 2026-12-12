@@ -249,18 +249,14 @@ public final class NativeAudioPlayer {
          return;
       }
 
-      NativeAudioPlayer.NativeTrack startTrack = null;
       synchronized (this.lock) {
          this.queue.add(var1);
          this.statusMessage = "+ Antrean: " + var1.title;
          if (!this.active) {
             this.queueIndex = this.queue.size() - 1;
-            startTrack = var1;
+            // Reserve/start the first track before another enqueue can observe an idle player.
+            this.startTrackInternal(var1);
          }
-      }
-
-      if (startTrack != null) {
-         this.startTrackInternal(startTrack);
       }
    }
 
