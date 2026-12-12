@@ -496,7 +496,8 @@ public final class NativeAudioPlayer {
          }
       }
 
-      this.cleanupTempFile();
+      // The playback worker owns its downloaded file and deletes it in runPlayback's finally block.
+      // Deleting here can race the decoder while it is still reading the active stream file.
    }
 
    private void startTrackInternal(NativeAudioPlayer.NativeTrack var1) {
