@@ -120,6 +120,7 @@ public final class NativeMusicHub {
    private static final AtomicInteger SEARCH_PENDING = new AtomicInteger(0);
    private static final AtomicLong SPOTIFY_GEN = new AtomicLong(0L);
    private static final AtomicLong YTM_GEN = new AtomicLong(0L);
+   private static final AtomicLong LOCAL_GEN = new AtomicLong(0L);
    private static volatile NativeMusicHub.SearchSession spotifySession = null;
    private static volatile NativeMusicHub.SearchSession ytmSession = null;
    private static volatile boolean loading = false;
@@ -217,6 +218,8 @@ public final class NativeMusicHub {
       } else if (channel == NativeMusicHub.Channel.YTMUSIC) {
          requestGeneration = YTM_GEN.incrementAndGet();
          loadingMoreYtm = false;
+      } else {
+         requestGeneration = LOCAL_GEN.incrementAndGet();
       }
 
       final long generation = requestGeneration;
@@ -228,7 +231,6 @@ public final class NativeMusicHub {
          try {
             List<NativeAudioPlayer.NativeTrack> results;
             if (channel == NativeMusicHub.Channel.SPOTIFY) {
-               lastSpotifyQuery = normalizedQuery;
                String cacheKey = "SPOTIFY|" + normalizedQuery.toLowerCase(Locale.ROOT);
                NativeMusicHub.CachedSearch cached = getCachedSearch(cacheKey);
                NativeMusicHub.SearchSession session;
@@ -249,10 +251,10 @@ public final class NativeMusicHub {
                      SPOTIFY_LIST.clear();
                      SPOTIFY_LIST.addAll(results);
                      spotifySession = session;
+                     lastSpotifyQuery = normalizedQuery;
                   }
                }
             } else if (channel == NativeMusicHub.Channel.YTMUSIC) {
-               lastYtmQuery = normalizedQuery;
                String searchQuery = normalizedQuery.isEmpty() ? "official audio top hits" : normalizedQuery;
                String cacheKey = "YTMUSIC|" + searchQuery.toLowerCase(Locale.ROOT);
                NativeMusicHub.CachedSearch cached = getCachedSearch(cacheKey);
@@ -274,13 +276,19 @@ public final class NativeMusicHub {
                      YTM_LIST.clear();
                      YTM_LIST.addAll(results);
                      ytmSession = session;
+                     lastYtmQuery = normalizedQuery;
                   }
                }
             } else {
-               lastLocalQuery = normalizedQuery;
                results = scanLocalMusic(normalizedQuery);
-               LOCAL_LIST.clear();
-               LOCAL_LIST.addAll(results);
+               synchronized (SESSION_LOCK) {
+                  currentRequest = generation == LOCAL_GEN.get();
+                  if (currentRequest) {
+                     LOCAL_LIST.clear();
+                     LOCAL_LIST.addAll(results);
+                     lastLocalQuery = normalizedQuery;
+                  }
+               }
             }
 
             if (currentRequest) {
@@ -290,7 +298,8 @@ public final class NativeMusicHub {
             LyricsZymu.LOG.warn("[LyricsZymu] MusicHub search error: {}", error.toString());
             if (channel == NativeMusicHub.Channel.LOCAL
                || (channel == NativeMusicHub.Channel.SPOTIFY && generation == SPOTIFY_GEN.get())
-               || (channel == NativeMusicHub.Channel.YTMUSIC && generation == YTM_GEN.get())) {
+               || (channel == NativeMusicHub.Channel.YTMUSIC && generation == YTM_GEN.get())
+               || (channel == NativeMusicHub.Channel.LOCAL && generation == LOCAL_GEN.get())) {
                status = "Gagal memuat " + channel.label + ": " + error.getMessage();
             }
          } finally {
