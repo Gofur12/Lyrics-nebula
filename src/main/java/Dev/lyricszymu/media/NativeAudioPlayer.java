@@ -490,6 +490,8 @@ public final class NativeAudioPlayer {
          this.alHardwarePosMs = 0L;
          this.alSampleNano = 0L;
          this.pendingSeekMs = -1L;
+         this.estimatedTotalMs = 0L;
+         this.activePlaylistId = "";
          this.statusMessage = "Player native dihentikan";
          if (this.playerThread != null) {
             this.playerThread.interrupt();
