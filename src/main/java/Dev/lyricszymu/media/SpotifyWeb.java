@@ -256,13 +256,28 @@ public final class SpotifyWeb {
       state = "off";
       error = "";
       sPos = -1L;
+      sAt = 0L;
+      sDur = 0L;
+      sPlaying = false;
+      sShuffle = false;
+      sVolumePercent = -1;
+      sMuted = false;
+      sUnmuteVolume = 70;
       sTitle = "";
       sArtist = "";
+      sAlbum = "";
       sCover = "";
       sDeviceId = "";
       sDeviceName = "";
+      selectedDeviceId = "";
+      pendingVolPct = -1;
+      if (pendingVolTask != null) {
+         pendingVolTask.cancel(false);
+         pendingVolTask = null;
+      }
       items = Collections.emptyList();
       devices = Collections.emptyList();
+      busy = false;
       uiMessage = "";
       save();
    }
