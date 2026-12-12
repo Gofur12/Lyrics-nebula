@@ -23,11 +23,15 @@ public final class MediaManager {
    private final SmtcBackend smtc = new SmtcBackend();
    private final ConcurrentLinkedQueue<Runnable> commands = new ConcurrentLinkedQueue<>();
    private final ConcurrentLinkedQueue<MediaManager.Event> events = new ConcurrentLinkedQueue<>();
-   private final ExecutorService lyricsPool = Executors.newSingleThreadExecutor(var0 -> {
-      Thread var1 = new Thread(var0, "LyricsZymu-Lyrics");
-      var1.setDaemon(true);
-      return var1;
-   });
+   private volatile ExecutorService lyricsPool = newLyricsPool();
+
+   private static ExecutorService newLyricsPool() {
+      return Executors.newSingleThreadExecutor(var0 -> {
+         Thread var1 = new Thread(var0, "LyricsZymu-Lyrics");
+         var1.setDaemon(true);
+         return var1;
+      });
+   }
    private volatile Track track;
    private volatile Lyrics lyrics;
    private volatile MediaManager.LyricsState lyricsState = MediaManager.LyricsState.NONE;
@@ -67,19 +71,27 @@ public final class MediaManager {
    private MediaManager() {
    }
 
-   public void start() {
-      if (!this.running) {
-         this.running = true;
-         this.thread = new Thread(this::loop, "LyricsZymu-Media");
-         this.thread.setDaemon(true);
-         this.thread.start();
+   public synchronized void start() {
+      if (this.running) {
+         return;
       }
+
+      if (this.lyricsPool.isShutdown() || this.lyricsPool.isTerminated()) {
+         this.lyricsPool = newLyricsPool();
+      }
+
+      this.running = true;
+      this.thread = new Thread(this::loop, "LyricsZymu-Media");
+      this.thread.setDaemon(true);
+      this.thread.start();
    }
 
-   public void stop() {
+   public synchronized void stop() {
       this.running = false;
-      if (this.thread != null) {
-         this.thread.interrupt();
+      Thread worker = this.thread;
+      this.thread = null;
+      if (worker != null) {
+         worker.interrupt();
       }
 
       this.lyricsPool.shutdownNow();
