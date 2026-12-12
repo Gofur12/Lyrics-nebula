@@ -6,6 +6,10 @@ name: Build jar
 # (mis. input/). Dipakai hanya untuk mengambil javazoom + JAAD.
 
 on:
+  push:
+    branches: [work/lyricszymu-multipass]
+  pull_request:
+    branches: [work/lyricszymu-multipass]
   workflow_dispatch:
 
 env:
