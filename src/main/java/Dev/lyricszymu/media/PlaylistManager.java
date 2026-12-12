@@ -273,7 +273,16 @@ public final class PlaylistManager {
    }
 
    public void selectPlaylist(String var1) {
-      this.selectedPlaylistId = var1 == null ? "" : var1;
+      List<PlaylistManager.Playlist> available = this.playlists();
+      String requestedId = var1 == null ? "" : var1;
+      for (PlaylistManager.Playlist playlist : available) {
+         if (playlist != null && requestedId.equals(playlist.id)) {
+            this.selectedPlaylistId = requestedId;
+            return;
+         }
+      }
+
+      this.selectedPlaylistId = available.isEmpty() ? "" : available.get(0).id;
    }
 
    public PlaylistManager.Playlist selectedPlaylist() {
@@ -302,7 +311,7 @@ public final class PlaylistManager {
          }
 
          PlaylistManager.Playlist var4 = new PlaylistManager.Playlist();
-         var4.id = "pl_" + Long.toHexString(System.currentTimeMillis()) + "_" + (this.store.size() + 1);
+         var4.id = "pl_" + UUID.randomUUID();
          var4.name = var3;
          var4.createdAt = System.currentTimeMillis();
          var4.tracks = new ArrayList<>();
