@@ -26,7 +26,7 @@ public final class MediaManager {
    private volatile ExecutorService lyricsPool = newLyricsPool();
 
    private static ExecutorService newLyricsPool() {
-      return Executors.newSingleThreadExecutor(var0 -> {
+      return Executors.newFixedThreadPool(2, var0 -> {
          Thread var1 = new Thread(var0, "LyricsZymu-Lyrics");
          var1.setDaemon(true);
          return var1;
