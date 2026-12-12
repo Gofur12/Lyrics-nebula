@@ -381,18 +381,33 @@ public final class NativeAudioPlayer {
    }
 
    public void playPause() {
-      if (!this.isActive()) {
-         if (!this.queue.isEmpty()) {
-            this.playQueueIndex(Math.max(0, this.queueIndex));
-         }
-      } else {
-         this.playing = !this.playing;
-         this.lastStateNanos = System.nanoTime();
-         this.alSampleNano = this.lastStateNanos;
+      NativeAudioPlayer.NativeTrack trackToStart = null;
+      boolean shouldPlay = false;
+      boolean updateSource = false;
+      synchronized (this.lock) {
+         if (!this.active) {
+            if (!this.queue.isEmpty()) {
+               if (this.queueIndex < 0 || this.queueIndex >= this.queue.size()) {
+                  this.queueIndex = 0;
+               }
 
+               trackToStart = this.queue.get(this.queueIndex);
+            }
+         } else {
+            this.playing = !this.playing;
+            shouldPlay = this.playing;
+            this.lastStateNanos = System.nanoTime();
+            this.alSampleNano = this.lastStateNanos;
+            updateSource = true;
+         }
+      }
+
+      if (trackToStart != null) {
+         this.startTrackInternal(trackToStart);
+      } else if (updateSource) {
          try {
             if (this.alSource != 0 && AL10.alIsSource(this.alSource)) {
-               if (this.playing) {
+               if (shouldPlay) {
                   AL10.alSourcePlay(this.alSource);
                } else {
                   AL10.alSourcePause(this.alSource);
